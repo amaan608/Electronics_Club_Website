@@ -83,6 +83,9 @@ const registrationSchema = new Schema({
     department:{type:String, required:true, trim:true, maxlength:120},
     year:{type:String, required:true, maxlength:40},
   }, {_id:false})], default:undefined},
+  // Every participant's email (leader and teammates, lowercase). A unique index on (event, email) means
+  // one person can only be in one active team per event, even when two teams submit at the same moment.
+  participantEmails:{type:[String], default:undefined},
   // Registrations made before team IDs existed: { college, year, teamName, teammates: [{ name, email }] }.
   details:{type:Schema.Types.Mixed},
   registeredAt:{type:Date, default:Date.now},
@@ -90,6 +93,10 @@ const registrationSchema = new Schema({
 }, {timestamps:true, collection:"event_registrations"});
 registrationSchema.index({event:1, user:1}, {unique:true});
 registrationSchema.index({teamCode:1}, {unique:true, sparse:true});
+registrationSchema.index(
+  {event:1, participantEmails:1},
+  {unique:true, name:"one_team_per_person", partialFilterExpression:{status:"registered", participantEmails:{$exists:true}}},
+);
 registrationSchema.index({user:1, registeredAt:-1});
 registrationSchema.index({event:1, status:1, registeredAt:1});
 

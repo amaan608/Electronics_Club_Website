@@ -8,7 +8,7 @@ import path from "node:path";
 import net from "node:net";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
-import { MongoClient } from "mongodb";
+import { MongoClient, ObjectId } from "mongodb";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { SMTPServer } from "smtp-server";
 import { generate } from "selfsigned";
@@ -636,6 +636,8 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     assert.equal((await send(memberCookie,{...team,members:[ria,{...kabir,department:""}]})).status,400,"Every teammate needs a department");
     const dup=await send(memberCookie,{...team,members:[ria,mate("Me","google@example.test")]});
     assert.equal(dup.status,400);assert.match((await dup.json()).error,/different email/);
+    const twins=await send(memberCookie,{...team,members:[ria,{...kabir,email:"RIA@Example.test"}]});
+    assert.equal(twins.status,400,"Two teammates can't share an email, whatever the capitalisation");assert.match((await twins.json()).error,/different email/);
     const ok=await send(memberCookie,team);
     assert.equal(ok.status,200);
     const okBody=await ok.json();
@@ -664,6 +666,27 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     assert.ok(lines[0].includes('"Team ID","Team name","Role","Participant ID"'));
     assert.equal(lines.length,4,"One CSV row per participant");
     assert.ok(sheet.includes(p1.participantId)&&sheet.includes("nia@example.test")&&sheet.includes(okBody.team.teamCode)&&sheet.includes('"Leader"'));
+
+    // One person, one team per event (leader or teammate), regardless of capitalisation.
+    const zed=mate("Zed Roy","zed@example.test"), yan=mate("Yan Li","yan@example.test");
+    const adminTeam=(members)=>send(adminCookie,{teamName:"Ohm Squad",members});
+    const takenMate=await adminTeam([{...ria,email:"RIA@example.test"},zed]);
+    assert.equal(takenMate.status,409);assert.match((await takenMate.json()).error,/ria@example\.test is already in another team/);
+    const takenLeader=await adminTeam([mate("Their leader","google@example.test"),zed]);
+    assert.equal(takenLeader.status,409,"Another team's leader can't be added as a teammate");
+    assert.equal((await adminTeam([zed,yan])).status,200);
+    const addOtherLeader=await send(memberCookie,{teamName:"Bit Bangers 2",members:[ria,mate("Admin","member@example.test")]});
+    assert.equal(addOtherLeader.status,409,"A leader of another team can't be added as a teammate");
+    // Once the other team is cancelled, its people are free; then their old leader can't start a team while listed elsewhere.
+    assert.equal((await request("/api/events/embedded-101/registration",{intent:"cancel"},{cookie:adminCookie})).status,200);
+    assert.equal((await send(memberCookie,{teamName:"Bit Bangers 2",members:[ria,mate("Admin","member@example.test")]})).status,200);
+    const alreadyIn=await adminTeam([zed,yan]);
+    assert.equal(alreadyIn.status,409);assert.match((await alreadyIn.json()).error,/You’re already in another team/);
+    const stored=await db.collection("event_registrations").findOne({event:seeded._id,status:"registered"});
+    assert.deepEqual(stored.participantEmails,["google@example.test","ria@example.test","member@example.test"]);
+    const guard=(await db.collection("event_registrations").indexes()).find((i)=>i.name==="one_team_per_person");
+    assert.ok(guard?.unique,"A unique index backs the rule for simultaneous submissions");
+    await assert.rejects(db.collection("event_registrations").insertOne({event:seeded._id,user:new ObjectId(),status:"registered",participantEmails:["ria@example.test"]}),/duplicate key/);
   });
   await t.test("team and projects come from the database with Cloudinary images",async()=>{
     const {admin,memberCookie}=shared;

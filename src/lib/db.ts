@@ -51,6 +51,20 @@ async function connect() {
         { $unset: "teamSize" },
       ]),
     ),
+    // Registrations saved before the one-team-per-person rule get their participant email list.
+    // A registration that already clashes with another is skipped rather than failing startup.
+    seedOnce(db, "participant-emails", async () => {
+      const rows = await db.collection("event_registrations").find({ participantEmails: { $exists: false } }).toArray();
+      for (const r of rows) {
+        const mates = (r.members ?? r.details?.teammates ?? []) as { email?: string }[];
+        const emails = [...new Set([r.email, ...mates.map((m) => m.email)].filter(Boolean).map((e) => String(e).toLowerCase()))];
+        try {
+          await db.collection("event_registrations").updateOne({ _id: r._id }, { $set: { participantEmails: emails } });
+        } catch {
+          console.warn("A registration shares a participant with another team and was left unchanged.");
+        }
+      }
+    }),
     seedOnce(db, "team-2026-27", () => TeamMember.insertMany(team2026)),
     // Replaces the old demo projects with the club's real ones. Projects added in the admin panel are kept,
     // and a slug that already exists is left as it is.

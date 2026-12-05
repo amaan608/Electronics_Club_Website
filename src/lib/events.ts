@@ -131,6 +131,24 @@ export async function changeRegistration(
 ): Promise<RegistrationResult> {
   if (!isProfileComplete(member)) throw new InputError("Complete your profile before registering.", 403);
   const conn = await database();
+  try {
+    return await saveRegistration(conn, slug, member, intent, data);
+  } catch (error) {
+    // Two teams saved the same person at the same moment: the unique index lets only one of them through.
+    const e = error as { code?: number; keyPattern?: Record<string, unknown> };
+    if (e.code === 11000 && e.keyPattern && "participantEmails" in e.keyPattern)
+      throw new InputError("Someone on this team was just registered in another team for this event. Check your team and try again.", 409);
+    throw error;
+  }
+}
+
+async function saveRegistration(
+  conn: Awaited<ReturnType<typeof database>>,
+  slug: string,
+  member: Member,
+  intent: "register" | "cancel",
+  data: Record<string, unknown>,
+): Promise<RegistrationResult> {
   return conn.transaction(async (session) => {
     const event = await ClubEvent.findOne({ slug, published: true }).session(session);
     if (!event) throw new InputError("This event could not be found.", 404);
@@ -147,6 +165,26 @@ export async function changeRegistration(
     }
 
     const { teamName, members } = teamInput(data, teamRange(event), member.email);
+    // One person, one team per event: nobody on this team may be the leader or a teammate of another active team.
+    const emails = [member.email.toLowerCase(), ...members.map((m) => m.email)];
+    const clash = await EventRegistration.findOne({
+      event: event._id, status: "registered", user: { $ne: member.id },
+      $or: [{ participantEmails: { $in: emails } }, { email: { $in: emails } }, { "members.email": { $in: emails } }, { "details.teammates.email": { $in: emails } }],
+    }).select("email participantEmails members details").session(session).lean();
+    if (clash) {
+      const legacy = (clash.details as StoredRegistration["details"])?.teammates ?? [];
+      const theirs = new Set(
+        [clash.email, ...(clash.participantEmails ?? []), ...(clash.members ?? []).map((m) => m.email), ...legacy.map((m) => m.email)]
+          .map((e) => String(e).toLowerCase()),
+      );
+      const taken = emails.find((e) => theirs.has(e));
+      throw new InputError(
+        taken === emails[0]
+          ? "You’re already in another team for this event. Ask that team’s leader to remove you before registering your own team."
+          : `${taken} is already in another team for this event. Each person can be in only one team.`,
+        409,
+      );
+    }
     // Teammates keep their Participant ID across edits (matched by email); new teammates get a new one.
     const previous = new Map((current?.members ?? []).map((m) => [m.email, m.participantId]));
     const withIds = [];
@@ -155,7 +193,7 @@ export async function changeRegistration(
     const record = {
       name: member.name, email: member.email, phone: member.phone!, participantId: member.userCode!,
       college: member.college!, department: member.department!, year: member.year!,
-      teamCode, members: withIds, ...(teamName ? { teamName } : {}),
+      teamCode, members: withIds, participantEmails: emails, ...(teamName ? { teamName } : {}),
     };
     const unset = { ...(teamName ? {} : { teamName: 1 }), details: 1 };
     const team = teamOf(record);

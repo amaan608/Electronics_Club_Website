@@ -56,7 +56,6 @@ export async function RegisterPage({ slug }: { slug: string }) {
                   min={min}
                   max={max}
                   years={studyYears}
-                  leaderCollege={user.college ?? ""}
                   initial={team ? { teamName: team.teamName, members: team.participants.slice(1) } : null}
                   registered={registered}
                 />

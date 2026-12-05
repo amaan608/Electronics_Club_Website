@@ -10,7 +10,6 @@ export function RegistrationForm({
   min,
   max,
   years,
-  leaderCollege,
   initial,
   registered,
 }: {
@@ -18,14 +17,14 @@ export function RegistrationForm({
   min: number;
   max: number;
   years: readonly string[];
-  leaderCollege: string;
   initial?: { teamName?: string; members?: Mate[] } | null;
   registered: boolean;
 }) {
   const router = useRouter();
   const fewest = Math.max(0, min - 1), most = Math.max(0, max - 1);
   const nextKey = useRef(0);
-  const row = (values: Mate = { college: leaderCollege }): Row => ({ key: nextKey.current++, values });
+  // New teammate rows start empty, so every teammate's college is typed in.
+  const row = (values: Mate = {}): Row => ({ key: nextKey.current++, values });
   const [rows, setRows] = useState<Row[]>(() => {
     const start = (initial?.members ?? []).slice(0, most).map((m) => row(m));
     while (start.length < fewest) start.push(row());
