@@ -17,6 +17,8 @@ export default async function Login({
         ? "Email verified. Sign in with your new account."
         : params.reset === "1"
           ? "Password updated. Sign in with your new password."
-          : "";
+          : params.deleted === "1"
+            ? "Your account and its data were deleted."
+            : "";
   return <AuthForm mode="login" notice={notice} next={next} />;
 }

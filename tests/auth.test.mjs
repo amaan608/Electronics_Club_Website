@@ -741,4 +741,32 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     for(const p of ["/team","/projects"])
       assert.equal((await fetch(url+"/admin"+p,{headers:{cookie:shared.adminCookie}})).status,200);
   });
+  await t.test("members can delete their account with their teams and queries",async()=>{
+    const {memberCookie,adminCookie}=shared;
+    const del=(confirm,as,extra={})=>request("/api/account/delete",{confirm},{cookie:as,...extra});
+    assert.equal((await del(email,adminCookie)).status,409,"The only administrator can't delete their account");
+    const doomed=await db.collection("user").findOne({email:"google@example.test"});
+    const e101=await db.collection("events").findOne({slug:"embedded-101"});
+    const seatsBefore=e101.registeredCount;
+    assert.ok(await db.collection("event_registrations").countDocuments({user:doomed._id})>0);
+    assert.ok(await db.collection("member_queries").countDocuments({userId:doomed._id})>0);
+    assert.equal((await del("someone@example.test",memberCookie)).status,400,"Confirmation must match the account email");
+    assert.equal((await del("google@example.test",memberCookie,{origin:"https://elsewhere.example"})).status,403);
+    const gone=await del("GOOGLE@example.test",memberCookie);
+    assert.equal(gone.status,200);
+    assert.ok(gone.headers.getSetCookie().some((c)=>/session_token=;/.test(c)),"The session cookie is cleared");
+    assert.equal(await db.collection("user").countDocuments({_id:doomed._id}),0);
+    assert.equal(await db.collection("account").countDocuments({userId:doomed._id}),0);
+    assert.equal(await db.collection("session").countDocuments({userId:doomed._id}),0);
+    assert.equal(await db.collection("event_registrations").countDocuments({user:doomed._id}),0,"Their teams and teammates are deleted");
+    assert.equal(await db.collection("member_queries").countDocuments({userId:doomed._id}),0);
+    assert.equal((await db.collection("events").findOne({_id:e101._id})).registeredCount,seatsBefore-1,"The team's spot is freed");
+    const after=await fetch(url+"/account",{headers:{cookie:memberCookie},redirect:"manual"});
+    assert.ok([303,307,308].includes(after.status),"The old sign-in no longer works");
+    assert.ok((await(await fetch(url+"/login?deleted=1")).text()).includes("Your account and its data were deleted."));
+    // Their former teammate (the admin) is free to lead a team now.
+    const mate=(name,mail)=>({name,email:mail,phone:"9123456780",college:"IIT Guwahati",department:"ECE",year:"2nd year"});
+    const own=await request("/api/events/embedded-101/registration",{intent:"register",teamName:"Ohm Squad",members:[mate("Zed Roy","zed@example.test"),mate("Yan Li","yan@example.test")]},{cookie:adminCookie});
+    assert.equal(own.status,200);
+  });
 });

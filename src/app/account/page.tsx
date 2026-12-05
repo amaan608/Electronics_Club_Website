@@ -5,6 +5,7 @@ import { currentSession } from "@/lib/member-access";
 import { SignOut } from "@/components/sign-out";
 import { CornerMarks } from "@/components/mark";
 import { MemberForm } from "@/components/member-form";
+import { DeleteAccount } from "@/components/delete-account";
 import { registrationsOf } from "@/lib/events";
 import { ClubEvent, MemberQuery } from "@/lib/community-models";
 import { eventDate } from "@/lib/format";
@@ -77,6 +78,7 @@ export default async function Account() {
             <p className="form-hint">Changes apply to new registrations and queries. Your email can’t be changed here.</p>
             <MemberForm mode="profile" editing values={{ name: user.name, phone: user.phone, college: user.college, department: user.department, year: user.year }} next="/account" />
           </details>
+          <DeleteAccount email={user.email} teams={registrations.length} />
         </section>
 
         <section className="surface account-card" aria-labelledby="registrations-title">
