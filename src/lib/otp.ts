@@ -95,7 +95,7 @@ export async function issueCode(
         },
         $unset: { grantHash: 1, grantExpiresAt: 1 },
       },
-      { upsert: !resend, new: true, runValidators: true },
+      { upsert: !resend, returnDocument: "after", runValidators: true },
     );
     if (!updated)
       throw new InputError(
@@ -175,7 +175,7 @@ export async function verifyCode(
         },
         $unset: { otpHash: 1 },
       },
-      { new: true, session },
+      { returnDocument: "after", session },
     );
     if (!challenge) {
       await Challenge.updateOne(

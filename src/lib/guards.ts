@@ -33,7 +33,7 @@ export async function rateLimit(key: string, limit: number, seconds: number) {
   const counter = await RateBucket.findByIdAndUpdate(
     id,
     { $inc: { count: 1 }, $setOnInsert: { expiresAt } },
-    { upsert: true, new: true },
+    { upsert: true, returnDocument: "after" },
   );
   if (counter.count > limit)
     throw new InputError(
