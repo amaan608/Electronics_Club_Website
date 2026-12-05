@@ -8,6 +8,8 @@ export async function POST(req: Request) {
     const input = eventInput(data);
     const fields = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined && v !== ""));
     const created = await ClubEvent.create({ ...fields, registeredCount: 0 });
+    // Only one event holds the home page's featured slot.
+    if (input.featured) await ClubEvent.updateMany({ _id: { $ne: created._id }, featured: true }, { $set: { featured: false } });
     return { id: String(created._id) };
   }, 201);
 }

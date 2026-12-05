@@ -37,7 +37,7 @@ export default async function Events() {
                     </span>
                   </td>
                   <td>{e.registeredCount ?? 0}{e.capacity ? ` / ${e.capacity}` : ""}</td>
-                  <td>{(e.teamSize ?? 1) > 1 ? `${e.teamSize} people` : "Solo"}</td>
+                  <td>{(e.maxTeam ?? 1) > 1 ? `${e.minTeam ?? 1}–${e.maxTeam} people` : "Solo"}{e.whatsappLink && <span className="item-meta">WhatsApp set</span>}</td>
                   <td className="row-actions">
                     <Link className="text-link" href={`/admin/events/${e._id}`}>Edit</Link>
                     <Link className="text-link" href={`/admin/registrations?event=${e._id}`}>Registrations</Link>

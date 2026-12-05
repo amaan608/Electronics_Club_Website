@@ -9,7 +9,7 @@ import { ImageHint } from "@/components/admin/image-hint";
 export const metadata = { title: "Projects" };
 type Values = {
   slug?: string; title?: string; category?: string | null; description?: string; detail?: string | null;
-  hardware?: string | null; stage?: string | null; image?: string | null; order?: number | null; published?: boolean | null;
+  hardware?: string | null; stage?: string | null; github?: string | null; image?: string | null; order?: number | null; published?: boolean | null;
 };
 function Fields({ project = {} }: { project?: Values }) {
   return (
@@ -25,6 +25,10 @@ function Fields({ project = {} }: { project?: Values }) {
       </div>
       <label className="field">Short description<textarea name="description" required maxLength={300} rows={2} defaultValue={project.description ?? ""} /></label>
       <label className="field">Build notes<textarea name="detail" maxLength={5000} rows={4} defaultValue={project.detail ?? ""} /></label>
+      <label className="field">
+        GitHub repository
+        <input name="github" maxLength={300} defaultValue={project.github ?? ""} placeholder="https://github.com/your-club/project" />
+      </label>
       <label className="field">Hardware<input name="hardware" maxLength={300} defaultValue={project.hardware ?? ""} placeholder="ESP32, IR sensors, motor driver" /></label>
       <label className="field">
         Image URL (Cloudinary)

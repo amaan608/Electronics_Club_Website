@@ -3,7 +3,8 @@ import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { origin } from "./config";
 import { database } from "./db";
-import { digest, InputError, memberDetails } from "./guards";
+import { digest, InputError, profileDetails } from "./guards";
+import { nextId } from "./ids";
 import { Account, GoogleEnrollment, User } from "./models";
 export const enrollmentCookie = "ec-google-profile";
 const cookieOptions = () => ({httpOnly:true, secure:origin().startsWith("https://"), sameSite:"lax" as const, path:"/"});
@@ -25,14 +26,15 @@ export async function pendingEnrollment() {
 }
 export async function finishEnrollment(token:string | undefined,data:Record<string,unknown>) {
   if(!token)throw new InputError("Your Google sign-in expired. Continue with Google again.",401);
-  const details=memberDetails(data,true);
+  const details=profileDetails(data);
   const conn=await database();
   return conn.transaction(async session=>{
     const pending=await GoogleEnrollment.findOneAndDelete(activeTicket(token),{session});
     if(!pending)throw new InputError("Your Google sign-in expired. Continue with Google again.",401);
     if(await User.exists({email:pending.email}).session(session))
       throw new InputError("An account now exists for this email. Sign in again.",409);
-    const [user]=await User.create([{...details,email:pending.email,emailVerified:true,role:"member"}],{session});
+    const userCode=await nextId("user",session);
+    const [user]=await User.create([{...details,userCode,email:pending.email,emailVerified:true,role:"member"}],{session});
     await Account.create([{userId:user._id,providerId:"google",accountId:pending.googleId}],{session});
     return user._id.toString();
   });

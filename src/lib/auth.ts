@@ -51,6 +51,10 @@ async function configureAuth() {
       additionalFields: {
         role: { type: "string", defaultValue: "member", input: false },
         phone: { type: "string", required: false, input: false },
+        college: { type: "string", required: false, input: false },
+        department: { type: "string", required: false, input: false },
+        year: { type: "string", required: false, input: false },
+        userCode: { type: "string", required: false, input: false },
       },
     },
     account: {

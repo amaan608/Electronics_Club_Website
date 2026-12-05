@@ -1,61 +1,58 @@
-import Image from "next/image";
 import Link from "next/link";
 import { CornerMarks } from "./mark";
+import { ClubImage } from "./club-image";
+import { statusLabel } from "./event-registration";
+import { eventDate } from "@/lib/format";
+import { teamRange, type publishedEvent } from "@/lib/events";
 
-export function EventArtwork() {
+export type EventRecord = NonNullable<Awaited<ReturnType<typeof publishedEvent>>>;
+
+export function teamSizeLabel(event: EventRecord) {
+  const { min, max } = teamRange(event);
+  return max === 1 ? "Solo" : min === max ? `Teams of ${min}` : `Teams of ${min}–${max}`;
+}
+
+// The event's poster from Cloudinary, or its name in dot-matrix type until one is added.
+export function EventVisual({ event, priority = false }: { event: EventRecord; priority?: boolean }) {
   return (
-    <div
-      className="event-art"
-      role="img"
-      aria-label="Embedded 101, national edition. LED poster lettering with a development board."
-    >
+    <div className="event-art">
       <CornerMarks />
-      <div className="event-art-head">
-        <span>EMBEDDED SYSTEMS</span>
-        <span>NATIONAL EDITION</span>
-      </div>
-      <Image
-        src="/art/embedded-wordmark.png"
-        width={1280}
-        height={470}
-        alt=""
-        className="event-wordmark"
-      />
-      <Image
-        src="/art/development-board.png"
-        width={538}
-        height={382}
-        alt=""
-        className="board"
-      />
-      <span className="art-baseline">EXPANDING THE ADDRESS SPACE.</span>
+      {event.image ? (
+        <ClubImage src={event.image} alt={`Poster for ${event.name}`} width={1200} height={675} priority={priority} className="event-poster" />
+      ) : (
+        <div className="event-placeholder" aria-hidden="true">
+          <span className="event-art-head"><span>{statusLabel(event)}</span><span>{eventDate(event.startsAt)}</span></span>
+          <b>{event.name}</b>
+        </div>
+      )}
     </div>
   );
 }
-export function EventCard() {
+
+export function EventCard({ event, priority = false }: { event: EventRecord; priority?: boolean }) {
+  const open = event.registrationStatus === "open";
   return (
     <article className="event-card">
-      <EventArtwork />
+      <EventVisual event={event} priority={priority} />
       <div className="event-copy">
         <p className="sup">
           <span className="square" />
-          COURSE + COMPETITION
+          {statusLabel(event)}
         </p>
-        <h3>Embedded 101</h3>
-        <p>
-          Explore embedded systems from your first simulation to a working
-          hardware build.
-        </p>
+        <h3>{event.name}</h3>
+        <p>{event.summary}</p>
         <div className="tags">
-          <span>Online</span>
-          <span>Teams of three</span>
-          <span>Free entry</span>
+          <span>{eventDate(event.startsAt)}</span>
+          {event.venue && <span>{event.venue}</span>}
+          <span>{teamSizeLabel(event)}</span>
         </div>
         <div className="card-actions">
-          <Link className="button primary" href="/events/embedded-101/register">
-            Register now
-          </Link>
-          <Link className="text-link" href="/events/embedded-101">
+          {open && (
+            <Link className="button primary" href={`/events/${event.slug}/register`}>
+              Register now
+            </Link>
+          )}
+          <Link className="text-link" href={`/events/${event.slug}`}>
             View event details
           </Link>
         </div>

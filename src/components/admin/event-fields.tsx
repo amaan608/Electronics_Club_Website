@@ -8,7 +8,11 @@ type EventValues = {
   venue?: string | null;
   startsAt?: Date | null;
   capacity?: number | null;
-  teamSize?: number | null;
+  minTeam?: number | null;
+  maxTeam?: number | null;
+  whatsappLink?: string | null;
+  image?: string | null;
+  featured?: boolean | null;
   registrationStatus?: string | null;
   published?: boolean | null;
 };
@@ -32,13 +36,33 @@ export function EventFields({ event = {} }: { event?: EventValues }) {
         <div className="form-row">
           <label className="field">Starts (IST)<input type="datetime-local" name="startsAt" defaultValue={toIstInput(event.startsAt)} /></label>
           <label className="field">Venue<input name="venue" maxLength={120} defaultValue={event.venue ?? ""} placeholder="Online, or a room on campus" /></label>
-          <label className="field">Capacity<input type="number" name="capacity" min={1} defaultValue={event.capacity ?? ""} placeholder="No limit" /></label>
+          <label className="field">Maximum teams<input type="number" name="capacity" min={1} defaultValue={event.capacity ?? ""} placeholder="No limit" /></label>
+        </div>
+        <p className="form-hint">Maximum teams is how many registrations the event accepts; a team of any size counts once. Leave it empty for no limit.</p>
+        <div className="form-row">
           <label className="field">
-            Team size
-            <input type="number" name="teamSize" min={1} max={6} defaultValue={event.teamSize ?? 1} />
+            Minimum team members
+            <input type="number" name="minTeam" min={1} max={20} required defaultValue={event.minTeam ?? 1} />
+          </label>
+          <label className="field">
+            Maximum team members
+            <input type="number" name="maxTeam" min={1} max={20} defaultValue={event.maxTeam ?? event.minTeam ?? 1} />
           </label>
         </div>
-        <p className="form-hint">With a team size above 1, the form asks for a team name and each teammate’s name and email.</p>
+        <p className="form-hint">Both numbers include the team leader. Use 1 and 1 for a solo event. With a maximum above 1, the form asks for a team name and every teammate’s details.</p>
+        <label className="field">
+          WhatsApp group link
+          <input name="whatsappLink" maxLength={300} defaultValue={event.whatsappLink ?? ""} placeholder="https://chat.whatsapp.com/…" />
+        </label>
+        <p className="form-hint">Shown to the team after they register and included in their confirmation email. Leave empty if there is no group.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Poster</legend>
+        <label className="field">
+          Image URL (Cloudinary)
+          <input name="image" maxLength={500} defaultValue={event.image ?? ""} placeholder="https://res.cloudinary.com/your-cloud/image/upload/v1/events/poster.jpg" />
+        </label>
+        <p className="form-hint">Shown on the event card and page. Leave empty for a dot-matrix placeholder with the event name.</p>
       </fieldset>
       <fieldset>
         <legend>Visibility</legend>
@@ -53,6 +77,9 @@ export function EventFields({ event = {} }: { event?: EventValues }) {
           </label>
           <label className="check align-end">
             <input type="checkbox" name="published" defaultChecked={!!event.published} /> Published on the website
+          </label>
+          <label className="check">
+            <input type="checkbox" name="featured" defaultChecked={!!event.featured} /> Feature on the home page
           </label>
         </div>
       </fieldset>

@@ -22,7 +22,7 @@ export default async function EditEvent({ params }: PageProps<"/admin/events/[id
       <div className="crumb"><Link href="/admin/events">Events</Link><span>/</span>{event.name}</div>
       <AdminHeading
         title={event.name}
-        description={`${event.registeredCount ?? 0}${event.capacity ? ` of ${event.capacity}` : ""} seats taken.`}
+        description={`${event.registeredCount ?? 0}${event.capacity ? ` of ${event.capacity}` : ""} teams registered.`}
         actions={<>
           {event.published && <Link className="button" href={`/events/${event.slug}`}>View on site</Link>}
           <a className="button" href={`/admin/export/registrations.csv?event=${id}`}>Download CSV</a>

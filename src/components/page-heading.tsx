@@ -1,3 +1,4 @@
+import { ScrambleText } from "./motion";
 import Link from "next/link";
 export function PageHeading({
   title,
@@ -15,7 +16,7 @@ export function PageHeading({
         <span>/</span>
         {section}
       </div>
-      <h1 className="display">{title}</h1>
+      <h1 className="display"><ScrambleText text={title} /></h1>
       <p>{description}</p>
     </div>
   );

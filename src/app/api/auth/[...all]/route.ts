@@ -34,7 +34,8 @@ export async function POST(req: Request, { params }: Context) {
   try {
     const input = await requestBody(req);
     let body: Record<string, unknown> = {};
-    if (path === "complete-profile") body = { name: input.name, confirmName: input.confirmName, phone: input.phone };
+    if (path === "complete-profile")
+      body = { name: input.name, phone: input.phone, college: input.college, department: input.department, year: input.year };
     if (path === "sign-in/social") {
       if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET)
         throw new InputError(

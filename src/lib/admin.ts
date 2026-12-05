@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { currentSession } from "./member-access";
 import { database } from "./db";
 import { InputError } from "./guards";
-import { eventSlug, imageUrl } from "./community-models";
+import { eventSlug, githubUrl, imageUrl, whatsappInvite } from "./community-models";
 
 type Session = NonNullable<Awaited<ReturnType<typeof currentSession>>>;
 function isAdmin(session: Session) {
@@ -81,11 +81,33 @@ export function eventInput(data: Record<string, unknown>) {
     description: field(data, "description", "a description", 5000, false),
     venue: field(data, "venue", "a venue", 120, false),
     startsAt: fromIstInput(typeof data.startsAt === "string" ? data.startsAt.trim() : ""),
-    capacity: whole("capacity", "Capacity", 1, 100000),
-    teamSize: whole("teamSize", "Team size", 1, 6) ?? 1,
+    capacity: whole("capacity", "Maximum teams", 1, 100000),
+    ...teamRange(whole("minTeam", "Minimum team members", 1, 20), whole("maxTeam", "Maximum team members", 1, 20)),
+    whatsappLink: whatsapp(data.whatsappLink),
+    image: imageField(data),
+    featured: flag(data.featured),
     registrationStatus: status,
     published: flag(data.published),
   };
+}
+// Team size counts the leader. The minimum is required; the maximum defaults to the minimum.
+function teamRange(min: number | undefined, max: number | undefined) {
+  if (min === undefined) throw new InputError("Enter the minimum number of team members (1 for a solo event).");
+  const top = max ?? min;
+  if (top < min) throw new InputError("The maximum team size can’t be smaller than the minimum.");
+  return { minTeam: min, maxTeam: top };
+}
+function whatsapp(value: unknown) {
+  const link = typeof value === "string" ? value.trim() : "";
+  if (link && (link.length > 300 || !whatsappInvite.test(link)))
+    throw new InputError("Paste a WhatsApp group invite link that starts with https://chat.whatsapp.com/.");
+  return link;
+}
+function githubLink(value: unknown) {
+  const link = typeof value === "string" ? value.trim() : "";
+  if (link && (link.length > 300 || !githubUrl.test(link)))
+    throw new InputError("Paste a GitHub link that starts with https://github.com/, for example https://github.com/your-club/project.");
+  return link;
 }
 export function isDuplicate(error: unknown) {
   return !!error && typeof error === "object" && "code" in error && error.code === 11000;
@@ -129,6 +151,7 @@ export function projectInput(data: Record<string, unknown>) {
     detail: field(data, "detail", "build notes", 5000, false),
     hardware: field(data, "hardware", "the hardware list", 300, false),
     stage: field(data, "stage", "a stage", 60, false),
+    github: githubLink(data.github),
     image: imageField(data),
     order: orderField(data),
     published: flag(data.published),

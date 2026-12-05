@@ -9,7 +9,7 @@ export const profilePlugin = {
   id:"club-profile",
   endpoints:{
     completeGoogleProfile:createAuthEndpoint("/complete-profile",{
-      method:"POST",body:z.object({name:z.string(),confirmName:z.string(),phone:z.string()}),
+      method:"POST",body:z.object({name:z.string().optional(),phone:z.string().optional(),college:z.string().optional(),department:z.string().optional(),year:z.string().optional()}),
     },async ctx=>{
       let id:string;
       try { id=await finishEnrollment(ctx.getCookie(enrollmentCookie) ?? undefined,ctx.body); }

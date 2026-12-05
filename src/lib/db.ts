@@ -42,19 +42,15 @@ async function connect() {
       .collection("verification")
       .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
   ]);
-  // Embedded 101 is the club's flagship event; create it once so its form works without admin setup.
-  // Later edits in the admin panel are kept because only missing documents are inserted.
-  await ClubEvent.updateOne(
-    { slug: "embedded-101" },
-    { $setOnInsert: {
-      name: "Embedded 101", teamSize: 3, registrationStatus: "open", published: true, registeredCount: 0,
-      summary: "A free online course and competition introducing embedded hardware through simulation, teamwork, and a final build.",
-      venue: "Online",
-    } },
-    { upsert: true },
-  );
   // Team and projects start from the seed data; deleting entries later does not bring them back.
   await Promise.all([
+    // Events created with a single "team size" get the same minimum and maximum.
+    seedOnce(db, "event-team-range", () =>
+      db.collection("events").updateMany({ teamSize: { $exists: true } }, [
+        { $set: { minTeam: { $ifNull: ["$minTeam", "$teamSize"] }, maxTeam: { $ifNull: ["$maxTeam", "$teamSize"] } } },
+        { $unset: "teamSize" },
+      ]),
+    ),
     seedOnce(db, "team-2026-27", () => TeamMember.insertMany(team2026)),
     // Replaces the old demo projects with the club's real ones. Projects added in the admin panel are kept,
     // and a slug that already exists is left as it is.

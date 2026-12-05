@@ -1,6 +1,6 @@
 import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
 
-// Shared by the Next.js server and the separate AdminJS process.
+// Club content models (announcements, queries, events, team, projects), edited in the admin panel.
 const announcementSchema = new Schema({
   title: {type:String, required:true, trim:true, maxlength:120},
   message: {type:String, required:true, trim:true, maxlength:3000},
@@ -14,8 +14,11 @@ const querySchema = new Schema({
   subject:{type:String, required:true, trim:true, maxlength:120},
   message:{type:String, required:true, trim:true, maxlength:2000},
   reply:{type:String, trim:true, maxlength:4000}, repliedAt:Date,
+  // Each member has a few numbered slots (see MAX_LIVE_QUERIES); deleting a query frees its slot.
+  slot:{type:Number, min:0},
 }, {timestamps:true, collection:"member_queries"});
 querySchema.index({userId:1, createdAt:-1});
+querySchema.index({userId:1, slot:1}, {unique:true, partialFilterExpression:{slot:{$exists:true}}});
 
 export const Announcement: Model<InferSchemaType<typeof announcementSchema>> =
   mongoose.models.Announcement ?? mongoose.model("Announcement", announcementSchema);
@@ -23,9 +26,16 @@ export const MemberQuery: Model<InferSchemaType<typeof querySchema>> =
   mongoose.models.MemberQuery ?? mongoose.model("MemberQuery", querySchema);
 
 
-// Events and registrations are shared with AdminJS. Seats are counted on the event so a
+// Events and registrations. Registered teams are counted on the event so a
 // capacity check and the registration write commit in the same transaction.
-export const eventSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// Cloudinary delivery URLs (or a bundled /art/ image) for photos and posters.
+export const imageUrl = /^(?:https:\/\/res\.cloudinary\.com\/[a-z0-9_-]+\/image\/upload\/\S+|\/art\/[a-z0-9-]+\.(?:png|jpe?g|webp))$/i;
+// GitHub repository (or organisation) links, e.g. https://github.com/club/lena or …/lena/tree/main/rtl
+export const githubUrl = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.\-\/#?=&%~]*)?$/;
+// WhatsApp group invite links, e.g. https://chat.whatsapp.com/AbCdEf123, …/invite/AbCdEf123,
+// or the newer share format …/AbCdEf123?mode=ems_copy_t.
+export const whatsappInvite = /^https:\/\/chat\.whatsapp\.com\/(?:invite\/)?[A-Za-z0-9_-]+\/?(?:\?[A-Za-z0-9_.~%=&-]*)?$/;
+export const eventSlug =/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const eventSchema = new Schema({
   slug:{type:String, required:true, trim:true, lowercase:true, maxlength:80, match:eventSlug},
   name:{type:String, required:true, trim:true, maxlength:120},
@@ -34,10 +44,18 @@ const eventSchema = new Schema({
   startsAt:Date,
   venue:{type:String, trim:true, maxlength:120},
   capacity:{type:Number, min:1},
-  teamSize:{type:Number, min:1, max:6, default:1},
+  // Team size counts the leader: min 1, max 1 is a solo event.
+  minTeam:{type:Number, min:1, max:20, default:1},
+  maxTeam:{type:Number, min:1, max:20, default:1},
+  // Shown after a successful registration and in the confirmation email.
+  whatsappLink:{type:String, trim:true, maxlength:300, match:whatsappInvite},
   registeredCount:{type:Number, min:0, default:0},
   registrationStatus:{type:String, enum:["planned","open","closed"], default:"planned"},
   published:{type:Boolean, default:false},
+  // Poster or photo (Cloudinary URL); events without one show a dot-matrix placeholder.
+  image:{type:String, trim:true, maxlength:500, match:imageUrl},
+  // The event shown in the home page's "Featured event" slot. At most one event has this set.
+  featured:{type:Boolean, default:false},
 }, {timestamps:true, collection:"events"});
 eventSchema.index({slug:1}, {unique:true});
 eventSchema.index({published:1, startsAt:1});
@@ -47,18 +65,31 @@ const registrationSchema = new Schema({
   user:{type:Schema.Types.ObjectId, required:true},
   name:{type:String, required:true}, email:{type:String, required:true}, phone:{type:String, required:true},
   status:{type:String, enum:["registered","cancelled"], default:"registered"},
-  details:{
-    college:{type:String, trim:true, maxlength:160},
-    year:{type:String, trim:true, maxlength:40},
-    teamName:{type:String, trim:true, maxlength:80},
-    // [{name, email}], validated in src/lib/events.ts. A plain value because the AdminJS adapter
-    // cannot render arrays of sub-documents under Mongoose 9.
-    teammates:{type:Schema.Types.Mixed},
-  },
+  // Team ID (EC26-T0007) and the leader's Participant ID, which is their User ID.
+  teamCode:{type:String, maxlength:20},
+  participantId:{type:String, maxlength:20},
+  // The leader's profile at the time of registering.
+  college:{type:String, trim:true, maxlength:160},
+  department:{type:String, trim:true, maxlength:120},
+  year:{type:String, trim:true, maxlength:40},
+  teamName:{type:String, trim:true, maxlength:80},
+  // Teammates entered by the leader, each with their own Participant ID.
+  members:{type:[new Schema({
+    participantId:{type:String, required:true, maxlength:20},
+    name:{type:String, required:true, trim:true, maxlength:120},
+    email:{type:String, required:true, trim:true, lowercase:true, maxlength:254},
+    phone:{type:String, required:true, maxlength:16},
+    college:{type:String, required:true, trim:true, maxlength:160},
+    department:{type:String, required:true, trim:true, maxlength:120},
+    year:{type:String, required:true, maxlength:40},
+  }, {_id:false})], default:undefined},
+  // Registrations made before team IDs existed: { college, year, teamName, teammates: [{ name, email }] }.
+  details:{type:Schema.Types.Mixed},
   registeredAt:{type:Date, default:Date.now},
   cancelledAt:Date,
 }, {timestamps:true, collection:"event_registrations"});
 registrationSchema.index({event:1, user:1}, {unique:true});
+registrationSchema.index({teamCode:1}, {unique:true, sparse:true});
 registrationSchema.index({user:1, registeredAt:-1});
 registrationSchema.index({event:1, status:1, registeredAt:1});
 
@@ -67,8 +98,7 @@ export const ClubEvent: Model<InferSchemaType<typeof eventSchema>> =
 export const EventRegistration: Model<InferSchemaType<typeof registrationSchema>> =
   mongoose.models.EventRegistration ?? mongoose.model("EventRegistration", registrationSchema);
 
-// Team and projects are edited in the admin panel. Images are Cloudinary URLs (or a /art/ path for bundled art).
-export const imageUrl = /^(?:https:\/\/res\.cloudinary\.com\/[a-z0-9_-]+\/image\/upload\/\S+|\/art\/[a-z0-9-]+\.(?:png|jpe?g|webp))$/i;
+// Team and projects are edited in the admin panel.
 const teamSchema = new Schema({
   name:{type:String, required:true, trim:true, maxlength:80},
   role:{type:String, required:true, trim:true, maxlength:80},
@@ -88,6 +118,7 @@ const projectSchema = new Schema({
   detail:{type:String, trim:true, maxlength:5000},
   hardware:{type:String, trim:true, maxlength:300},
   stage:{type:String, trim:true, maxlength:60},
+  github:{type:String, trim:true, maxlength:300, match:githubUrl},
   image:{type:String, trim:true, maxlength:500, match:imageUrl},
   order:{type:Number, default:0},
   published:{type:Boolean, default:true},

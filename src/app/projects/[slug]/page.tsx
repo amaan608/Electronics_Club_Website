@@ -1,3 +1,4 @@
+import { ScrambleText } from "@/components/motion";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ClubImage, ProjectPlaceholder } from "@/components/club-image";
@@ -25,8 +26,15 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
       <div className="detail-grid">
         <div>
           {p.category && <p className="sup">{p.category}</p>}
-          <h1 className="display">{p.title}</h1>
+          <h1 className="display"><ScrambleText text={p.title} /></h1>
           <p className="lede">{p.description}</p>
+          {p.github && (
+            <div className="actions">
+              <a className="button primary" href={p.github} target="_blank" rel="noopener noreferrer">
+                View on GitHub ↗
+              </a>
+            </div>
+          )}
         </div>
         <div className="project-image">
           {p.image ? (

@@ -1,8 +1,10 @@
 "use client";
 
+import { ScrambleText } from "./motion";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { CornerMarks } from "./mark";
+import { ProfileFields } from "./profile-fields";
 
 type Mode = "login" | "register" | "recover";
 type Step = "details" | "code" | "password";
@@ -120,7 +122,7 @@ export function AuthForm({
       : step === "password"
         ? "New password"
         : mode === "register"
-          ? "Join the club"
+          ? "Create account"
           : mode === "recover"
             ? "Reset password"
             : "Sign in";
@@ -140,10 +142,10 @@ export function AuthForm({
         <CornerMarks />
         <p className="sup">
           <span className="square" />
-          MEMBER ACCESS
+          {mode === "register" ? "NEW ACCOUNT" : "ACCOUNT ACCESS"}
         </p>
         <h1 id="auth-title" className="display">
-          {title}
+          <ScrambleText text={title} />
         </h1>
         <p>
           {step === "code"
@@ -153,21 +155,11 @@ export function AuthForm({
               : mode === "login"
                 ? "Sign in to your Electronics Club account."
                 : mode === "register"
-                  ? "Create your member account with a verified email address."
+                  ? "Create your Electronics Club website account to register for events and competitions. Your email is verified with a one-time code."
                   : "Enter your account email to request a recovery code."}
         </p>
         <form key={step} onSubmit={submit} aria-busy={busy}>
-          {step === "details" && mode === "register" && (
-            <label className="field">
-              Full name
-              <input name="name" autoComplete="name" required maxLength={120} />
-            </label>
-          )}
-          {step === "details" && (
-            mode === "register" && <label className="field">Mobile number
-              <input name="phone" type="tel" autoComplete="tel" placeholder="+91 98765 43210" maxLength={24} required />
-            </label>
-          )}
+          {step === "details" && mode === "register" && <ProfileFields />}
           {step === "details" && (
             <label className="field">
               Email address
@@ -275,7 +267,7 @@ export function AuthForm({
         )}
         {mode === "login" ? (
           <p className="form-foot">
-            New to the club? <Link href="/register">Create an account</Link>
+            New here? <Link href="/register">Create an account</Link>
           </p>
         ) : (
           <p className="form-foot">

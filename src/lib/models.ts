@@ -22,6 +22,11 @@ const userSchema = new Schema(
     email,
     name: { type: String, required: true, maxlength: 120 },
     phone: { type: String, maxlength: 16 },
+    college: { type: String, maxlength: 160 },
+    department: { type: String, maxlength: 120 },
+    year: { type: String, maxlength: 40 },
+    // Public User ID such as EC26-U00042, issued once the profile is complete.
+    userCode: { type: String, maxlength: 20 },
     emailVerified: { type: Boolean, default: false },
     role: { type: String, enum: ["member", "admin"], default: "member" },
     image: String,
@@ -29,6 +34,7 @@ const userSchema = new Schema(
   timestamps,
 );
 userSchema.index({ email: 1 }, { unique: true });
+userSchema.index({ userCode: 1 }, { unique: true, sparse: true });
 export const User = model("ClubUser", userSchema, "user");
 
 // Better Auth keeps provider credentials separate so one user can link multiple providers.
@@ -57,6 +63,9 @@ const otpSchema = new Schema(
     cleanupAt: { type: Date, required: true },
     pendingName: String,
     pendingPhone: String,
+    pendingCollege: String,
+    pendingDepartment: String,
+    pendingYear: String,
     pendingPasswordHash: String,
     grantHash: String,
     grantExpiresAt: Date,

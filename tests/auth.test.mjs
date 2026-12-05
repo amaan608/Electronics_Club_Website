@@ -73,6 +73,7 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
         inbox.push({
           email: session.envelope.rcptTo[0].address,
           code: source.match(/\b\d{6}\b(?=<\/p>)/)?.[0],
+          source,
         });
         done();
       });
@@ -172,6 +173,9 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     email,
     name: "Test Member",
     phone: "9876543210",
+    college: "IIT Guwahati",
+    department: "Electronics and Communication",
+    year: "2nd year",
     password,
     confirmPassword: password,
     purpose: "register",
@@ -422,14 +426,22 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     assert.match(callback.headers.get("location") || "", /club_profile_required/);
     assert.ok(jar.get("ec-google-profile"),"Expected a pending enrollment cookie");
     assert.equal(await db.collection("user").countDocuments({email:"google@example.test"}),0);
-    const details={name:"Confirmed Name",confirmName:"Incorrect",phone:"9999999999"};
-    assert.equal((await request("/api/auth/complete-profile",details)).status,400);
+    // One editable name field (no confirmation) plus the rest of the profile.
+    const details={name:"Edited Google Name",phone:"9999999999",college:"NIT Silchar",department:"Electrical",year:"Sophomore"};
+    assert.equal((await request("/api/auth/complete-profile",details)).status,400,"Year must be one of the listed options");
+    details.year="3rd year";
+    assert.equal((await request("/api/auth/complete-profile",{...details,college:""})).status,400,"College is required");
     const enrollment=cookie();
-    details.confirmName=details.name;
     assert.equal((await request("/api/auth/complete-profile",details)).status,200);
     assert.equal((await request("/api/auth/complete-profile",details,{cookie:enrollment})).status,401);
     const user=await db.collection("user").findOne({email:"google@example.test"});
     assert.equal(user.phone,"+919999999999");assert.equal(user.name,details.name);
+    assert.equal(user.college,"NIT Silchar");assert.equal(user.department,"Electrical");assert.equal(user.year,"3rd year");
+    const emailUser=await db.collection("user").findOne({email});
+    assert.match(emailUser.userCode,/^EC\d{2}-U\d{5}$/,"Email sign-up issues a User ID");
+    assert.match(user.userCode,/^EC\d{2}-U\d{5}$/,"Google sign-up issues a User ID");
+    assert.notEqual(user.userCode,emailUser.userCode);
+    assert.equal(emailUser.college,"IIT Guwahati");assert.equal(emailUser.department,"Electronics and Communication");
     assert.equal(await db.collection("account").countDocuments({userId:user._id,providerId:"google"}),1);
     const account=await fetch(url+"/account",{headers:{cookie:cookie()},redirect:"manual"});
     assert.equal(account.status,200);
@@ -468,6 +480,22 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     assert.equal(answered.reply,reply);assert.equal(answered.email,record.email);assert.ok(answered.repliedAt);
     assert.ok((await(await fetch(url+"/queries",{headers:{cookie:memberCookie}})).text()).includes(reply));
     assert.ok((await(await fetch(adminUrl+"/queries?show=answered",{headers:{cookie:adminCookie}})).text()).includes(question.subject));
+    // At most three live queries per member; deleting one (answered or not) frees a slot.
+    const ask=(subject,as=memberCookie)=>request("/api/queries",{subject,message:"A question."},{cookie:as});
+    assert.equal((await ask("Second question")).status,201);
+    assert.equal((await ask("Third question")).status,201);
+    const fourth=await ask("Fourth question");
+    assert.equal(fourth.status,409);assert.match((await fourth.json()).error,/up to 3 queries/);
+    const second=await db.collection("member_queries").findOne({subject:"Second question"});
+    const remove=(id,as)=>request("/api/queries/"+id,{intent:"delete"},{cookie:as});
+    assert.equal((await remove(second._id,adminCookie)).status,404,"Members can't delete someone else's query");
+    assert.equal((await remove(record._id,memberCookie)).status,200,"An answered query can be deleted");
+    assert.equal(await db.collection("member_queries").countDocuments({_id:record._id}),0);
+    assert.equal((await ask("Fourth question")).status,201,"Deleting frees a slot");
+    assert.equal(await db.collection("member_queries").countDocuments({email:"google@example.test"}),3);
+    const slots=(await db.collection("member_queries").find({email:"google@example.test"}).toArray()).map((q)=>q.slot).sort();
+    assert.deepEqual(slots,[0,1,2]);
+    assert.ok((await(await fetch(url+"/queries",{headers:{cookie:memberCookie}})).text()).includes("Delete one of them"));
 
     const title="Workshop room update", message="Meet in the electronics lab.";
     assert.equal((await admin("announcements",{title,message:"",published:false})).status,400);
@@ -490,10 +518,17 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
   });
   await t.test("event registration, seat limits and the administrator export",async()=>{
     const {adminUrl,admin,memberCookie,adminCookie}=shared;
-    const solo={college:"IIT Guwahati",year:"2nd year"};
-    const register=(slug,intent,as,details=solo)=>request("/api/events/"+slug+"/registration",{intent,...details},{cookie:as});
-    const slug="soldering-lab", name="Soldering lab night";
-    const fields={slug,name,summary:"Practise through-hole soldering.",registrationStatus:"open",published:true,capacity:"1",teamSize:"1",startsAt:"2026-12-05T18:30",registeredCount:"40"};
+    const register=(slug,intent,as,details={})=>request("/api/events/"+slug+"/registration",{intent,...details},{cookie:as});
+    const slug="soldering-lab", name="Soldering lab night", group="https://chat.whatsapp.com/SolderLab42";
+    const fields={slug,name,summary:"Practise through-hole soldering.",registrationStatus:"open",published:true,capacity:"1",minTeam:"1",maxTeam:"1",
+      whatsappLink:group,startsAt:"2026-12-05T18:30",registeredCount:"40"};
+    assert.equal((await admin("events",{...fields,minTeam:""})).status,400,"Minimum team members is required");
+    assert.equal((await admin("events",{...fields,minTeam:"3",maxTeam:"2"})).status,400,"Maximum can't be below minimum");
+    assert.equal((await admin("events",{...fields,whatsappLink:"https://example.com/group"})).status,400,"Only WhatsApp invite links");
+    const shareLink={...fields,slug:"share-link-check",whatsappLink:"https://chat.whatsapp.com/Kx9Lm2Pq7Rs?mode=ems_copy_t"};
+    assert.equal((await admin("events",shareLink)).status,201,"Invite links with ?mode=… are accepted");
+    assert.equal((await db.collection("events").findOne({slug:"share-link-check"})).whatsappLink,shareLink.whatsappLink);
+    await db.collection("events").deleteOne({slug:"share-link-check"});
     assert.equal((await admin("events",{...fields,slug:"Bad Slug!"})).status,400);
     assert.equal((await admin("events",{...fields,capacity:"0"})).status,400);
     assert.equal((await admin("events",fields,memberCookie)).status,403);
@@ -517,8 +552,18 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     assert.equal((await fetch(url+"/events/not-an-event")).status,404);
 
     assert.equal((await register(slug,"register","")).status,401);
-    assert.equal((await register(slug,"register",memberCookie,{college:"IIT Guwahati",year:"Sophomore"})).status,400);
-    assert.equal((await register(slug,"register",memberCookie)).status,200);
+    const extra={name:"Extra",email:"extra@example.test",phone:"9000000000",college:"IITG",department:"EEE",year:"1st year"};
+    assert.equal((await register(slug,"register",memberCookie,{members:[extra]})).status,400,"A solo event takes no teammates");
+    const first=await register(slug,"register",memberCookie);
+    assert.equal(first.status,200);
+    const firstBody=await first.json();
+    const leaderCode=(await db.collection("user").findOne({email:"google@example.test"})).userCode;
+    assert.equal(firstBody.status,"registered");assert.equal(firstBody.whatsappLink,group);
+    assert.match(firstBody.team.teamCode,/^EC\d{2}-T\d{4}$/);
+    assert.equal(firstBody.team.participants[0].participantId,leaderCode,"The leader's Participant ID is their User ID");
+    const confirmation=await until(()=>inbox.find((m)=>m.email==="google@example.test"&&m.source.includes("Soldering lab night")),"Registration email was not sent");
+    assert.ok(confirmation.source.includes(group)&&confirmation.source.includes(firstBody.team.teamCode));
+    assert.ok((await(await fetch(url+"/events/"+slug+"/register",{headers:{cookie:memberCookie}})).text()).includes(group),"WhatsApp link shows after registering");
     assert.equal((await register(slug,"register",memberCookie)).status,200,"Registering twice is idempotent");
     assert.equal(await db.collection("event_registrations").countDocuments({event:event._id,status:"registered"}),1);
     assert.equal((await db.collection("events").findOne({slug})).registeredCount,1);
@@ -549,11 +594,28 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     assert.equal((await register(slug,"register",memberCookie)).status,404);
     assert.equal((await fetch(url+"/events/"+slug)).status,404);
   });
-  await t.test("Embedded 101 is seeded and its team form requires sign-in",async()=>{
+  await t.test("events come only from the database; the team form requires sign-in",async()=>{
     const {adminUrl,memberCookie,adminCookie}=shared;
+    // Events, including Embedded 101, come only from the database: nothing is seeded or hardcoded.
+    assert.equal(await db.collection("events").countDocuments({slug:"embedded-101"}),0,"Embedded 101 is not seeded");
+    assert.equal((await fetch(url+"/events/embedded-101")).status,404);
+    const {admin}=shared;
+    assert.equal((await admin("events",{slug:"embedded-101",name:"Embedded 101",summary:"A free online course and competition.",
+      minTeam:"3",maxTeam:"3",registrationStatus:"open",published:true,featured:true,
+      image:"https://res.cloudinary.com/club-demo/image/upload/v1/events/e101.jpg"})).status,201);
     const seeded=await db.collection("events").findOne({slug:"embedded-101"});
-    assert.ok(seeded,"Embedded 101 is created on first connection");
-    assert.equal(seeded.teamSize,3);assert.equal(seeded.registrationStatus,"open");
+    assert.equal(seeded.minTeam,3);assert.equal(seeded.featured,true);
+    const home=await(await fetch(url)).text();
+    assert.ok(home.includes("Register for Embedded 101")&&home.includes("/events/embedded-101/register"),"Home page features the event from the database");
+    assert.ok(home.includes("events/e101.jpg"),"Featured card uses the Cloudinary poster");
+    const eventPage=await(await fetch(url+"/events/embedded-101")).text();
+    assert.ok(eventPage.includes("Teams of 3")&&eventPage.includes("A free online course"));
+    // Featuring another event moves the featured slot.
+    const other=await db.collection("events").findOne({slug:"soldering-lab"});
+    await admin("events/"+other._id,{slug:"soldering-lab",name:"Soldering lab night",summary:"Practise.",minTeam:"1",registrationStatus:"open",published:true,featured:true});
+    assert.equal((await db.collection("events").findOne({slug:"embedded-101"})).featured,false);
+    await admin("events/"+seeded._id,{slug:"embedded-101",name:"Embedded 101",summary:"A free online course and competition.",minTeam:"3",maxTeam:"3",registrationStatus:"open",published:true,featured:true});
+    assert.equal((await db.collection("events").findOne({slug:"soldering-lab"})).featured,false);
     const form="/events/embedded-101/register";
     const guest=await fetch(url+form,{redirect:"manual"});
     assert.ok([303,307,308].includes(guest.status));
@@ -561,24 +623,47 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     const login=await fetch(url+"/login?next="+encodeURIComponent(form));
     assert.ok((await login.text()).includes(form),"Sign-in returns to the form");
     const page=await fetch(url+form,{headers:{cookie:memberCookie}});
-    assert.equal(page.status,200);assert.ok((await page.text()).includes("Teammate 2 email"));
+    const formHtml=await page.text();
+    assert.equal(page.status,200);assert.ok(formHtml.includes("Teammate 2")&&!formHtml.includes("Teammate 3"),"Rows start at the minimum");
 
-    const send=(as,details)=>request("/api/events/embedded-101/registration",{intent:"register",college:"IIT Guwahati",year:"3rd year",...details},{cookie:as});
-    const team={teamName:"Bit Bangers",teammates:[{name:"Ria Das",email:"ria@example.test"},{name:"Kabir Paul",email:"kabir@example.test"}]};
-    assert.equal((await send(memberCookie,{})).status,400,"Team events need a team");
-    assert.equal((await send(memberCookie,{...team,teammates:team.teammates.slice(0,1)})).status,400);
-    const dup=await send(memberCookie,{...team,teammates:[team.teammates[0],{name:"Me",email:"google@example.test"}]});
+    const send=(as,details)=>request("/api/events/embedded-101/registration",{intent:"register",...details},{cookie:as});
+    const mate=(name,mail)=>({name,email:mail,phone:"9123456780",college:"IIT Guwahati",department:"ECE",year:"2nd year"});
+    const ria=mate("Ria Das","ria@example.test"), kabir=mate("Kabir Paul","kabir@example.test");
+    const team={teamName:"Bit Bangers",members:[ria,kabir]};
+    assert.equal((await send(memberCookie,{teamName:"Bit Bangers"})).status,400,"Team events need teammates");
+    assert.equal((await send(memberCookie,{...team,members:[ria]})).status,400,"Below the minimum");
+    assert.equal((await send(memberCookie,{...team,members:[ria,kabir,mate("Third","third@example.test")]})).status,400,"Above the maximum");
+    assert.equal((await send(memberCookie,{...team,members:[ria,{...kabir,department:""}]})).status,400,"Every teammate needs a department");
+    const dup=await send(memberCookie,{...team,members:[ria,mate("Me","google@example.test")]});
     assert.equal(dup.status,400);assert.match((await dup.json()).error,/different email/);
     const ok=await send(memberCookie,team);
-    assert.equal(ok.status,200);assert.equal((await ok.json()).status,"registered");
-    const edited=await send(memberCookie,{...team,teamName:"Bit Bangers 2"});
-    assert.equal((await edited.json()).status,"updated");
+    assert.equal(ok.status,200);
+    const okBody=await ok.json();
+    assert.equal(okBody.status,"registered");
+    const [leader,p1,p2]=okBody.team.participants;
+    assert.equal(leader.role,"Leader");assert.match(p1.participantId,/^EC\d{2}-P\d{5}$/);assert.match(p2.participantId,/^EC\d{2}-P\d{5}$/);
+    assert.notEqual(p1.participantId,p2.participantId);
+    const mailed=await until(()=>inbox.find((m)=>m.email==="google@example.test"&&m.source.includes("Embedded 101")),"Team confirmation email was not sent");
+    assert.ok(mailed.source.includes("Ria Das")&&mailed.source.includes(p2.participantId)&&mailed.source.includes(okBody.team.teamCode));
+    // Edits keep the Team ID and existing Participant IDs; a new teammate gets a new ID; no second email.
+    const nia=mate("Nia Bose","nia@example.test");
+    const edited=await send(memberCookie,{teamName:"Bit Bangers 2",members:[ria,nia]});
+    const editedBody=await edited.json();
+    assert.equal(editedBody.status,"updated");assert.equal(editedBody.team.teamCode,okBody.team.teamCode);
+    assert.equal(editedBody.team.participants[1].participantId,p1.participantId);
+    assert.notEqual(editedBody.team.participants[2].participantId,p2.participantId);
     const saved=await db.collection("event_registrations").findOne({event:seeded._id});
-    assert.equal(saved.details.teamName,"Bit Bangers 2");assert.equal(saved.details.teammates.length,2);
+    assert.equal(saved.teamName,"Bit Bangers 2");assert.equal(saved.members.length,2);assert.equal(saved.members[1].email,"nia@example.test");
+    assert.equal(saved.college,"NIT Silchar","The leader's profile is copied onto the registration");
+    await delay(300);
+    assert.equal(inbox.filter((m)=>m.email==="google@example.test"&&m.source.includes("Embedded 101")).length,1,"Edits don't send another email");
     assert.equal((await db.collection("events").findOne({_id:seeded._id})).registeredCount,1,"Editing keeps one seat");
     assert.ok((await(await fetch(url+"/account",{headers:{cookie:memberCookie}})).text()).includes("Bit Bangers 2"));
     const sheet=await(await fetch(adminUrl+"/export/registrations.csv?event="+seeded._id,{headers:{cookie:adminCookie}})).text();
-    assert.ok(sheet.includes("Bit Bangers 2")&&sheet.includes("ria@example.test"));
+    const lines=sheet.trim().split("\r\n");
+    assert.ok(lines[0].includes('"Team ID","Team name","Role","Participant ID"'));
+    assert.equal(lines.length,4,"One CSV row per participant");
+    assert.ok(sheet.includes(p1.participantId)&&sheet.includes("nia@example.test")&&sheet.includes(okBody.team.teamCode)&&sheet.includes('"Leader"'));
   });
   await t.test("team and projects come from the database with Cloudinary images",async()=>{
     const {admin,memberCookie}=shared;
@@ -613,6 +698,10 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     const made=await admin("projects",project);
     assert.equal(made.status,201);
     assert.equal((await admin("projects",project)).status,409,"Project slugs are unique");
+    const projectId=(await db.collection("projects").findOne({slug:"line-follower"}))._id;
+    assert.equal((await admin("projects/"+projectId,{...project,github:"https://gitlab.com/club/line"})).status,400,"Only GitHub links");
+    assert.equal((await admin("projects/"+projectId,{...project,github:"https://github.com/club/line-follower"})).status,200);
+    assert.ok((await(await fetch(url+"/projects")).text()).includes("https://github.com/club/line-follower"),"Card links to GitHub");
     const page=await fetch(url+"/projects/line-follower");
     assert.equal(page.status,200);assert.ok((await page.text()).includes("c_fill,g_auto,w_720,h_478"));
     assert.equal((await admin("projects/"+(await made.json()).id,{intent:"delete"})).status,200);

@@ -1,31 +1,38 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
-type Details = {
-  college?: string | null;
-  year?: string | null;
-  teamName?: string | null;
-  teammates?: { name: string; email: string }[] | null;
-};
+type Mate = { name?: string; email?: string; phone?: string; college?: string; department?: string; year?: string };
+type Row = { key: number; values: Mate };
+
 export function RegistrationForm({
   slug,
-  teamSize,
+  min,
+  max,
   years,
+  leaderCollege,
   initial,
   registered,
 }: {
   slug: string;
-  teamSize: number;
+  min: number;
+  max: number;
   years: readonly string[];
-  initial?: Details | null;
+  leaderCollege: string;
+  initial?: { teamName?: string; members?: Mate[] } | null;
   registered: boolean;
 }) {
   const router = useRouter();
+  const fewest = Math.max(0, min - 1), most = Math.max(0, max - 1);
+  const nextKey = useRef(0);
+  const row = (values: Mate = { college: leaderCollege }): Row => ({ key: nextKey.current++, values });
+  const [rows, setRows] = useState<Row[]>(() => {
+    const start = (initial?.members ?? []).slice(0, most).map((m) => row(m));
+    while (start.length < fewest) start.push(row());
+    return start;
+  });
   const [busy, setBusy] = useState<"" | "save" | "cancel">("");
   const [message, setMessage] = useState("");
-  const [saved, setSaved] = useState(false);
-  const mates = Array.from({ length: Math.max(0, teamSize - 1) }, (_, i) => initial?.teammates?.[i]);
 
   async function send(body: Record<string, unknown>) {
     const response = await fetch(`/api/events/${slug}/registration`, {
@@ -35,6 +42,7 @@ export function RegistrationForm({
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "Please try again.");
+    return result;
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,19 +50,17 @@ export function RegistrationForm({
     const value = (name: string) => String(form.get(name) ?? "");
     setBusy("save");
     setMessage("");
-    setSaved(false);
     try {
       await send({
         intent: "register",
-        college: value("college"),
-        year: value("year"),
-        ...(teamSize > 1 && {
-          teamName: value("teamName"),
-          teammates: mates.map((_, i) => ({ name: value(`mate${i}Name`), email: value(`mate${i}Email`) })),
-        }),
+        teamName: value("teamName"),
+        members: rows.map((r) => ({
+          name: value(`m${r.key}-name`), email: value(`m${r.key}-email`), phone: value(`m${r.key}-phone`),
+          college: value(`m${r.key}-college`), department: value(`m${r.key}-department`), year: value(`m${r.key}-year`),
+        })),
       });
-      setSaved(true);
       router.refresh();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Please try again.");
     } finally {
@@ -62,7 +68,7 @@ export function RegistrationForm({
     }
   }
   async function cancel() {
-    if (!window.confirm("Cancel your registration? Your seat will be released.")) return;
+    if (!window.confirm("Cancel your team’s registration? Your team’s spot will be released.")) return;
     setBusy("cancel");
     setMessage("");
     try {
@@ -74,51 +80,53 @@ export function RegistrationForm({
       setBusy("");
     }
   }
+
+  const sizeText = min === max ? `exactly ${min}` : `${min} to ${max}`;
   return (
     <form className="member-form registration-form" onSubmit={submit} aria-busy={!!busy}>
-      <fieldset>
-        <legend>Academic details</legend>
-        <div className="form-row">
-          <label className="field">
-            College or institute
-            <input name="college" required maxLength={160} autoComplete="organization" defaultValue={initial?.college ?? ""} />
-          </label>
-          <label className="field">
-            Year of study
-            <select name="year" required defaultValue={initial?.year ?? ""}>
-              <option value="" disabled>Choose…</option>
-              {years.map((y) => <option key={y}>{y}</option>)}
-            </select>
-          </label>
-        </div>
-      </fieldset>
-      {teamSize > 1 && (
+      {max > 1 && (
         <fieldset>
-          <legend>Your team</legend>
-          <p className="form-hint">Teams have {teamSize} members: you and {teamSize - 1} teammates. Each person needs a different email address.</p>
+          <legend>Team</legend>
+          <p className="form-hint">Teams have {sizeText} members, including you as the leader. Each person needs a different email address.</p>
           <label className="field">
             Team name
             <input name="teamName" required maxLength={80} defaultValue={initial?.teamName ?? ""} />
           </label>
-          {mates.map((mate, i) => (
-            <div className="form-row teammate" key={i}>
-              <label className="field">
-                {`Teammate ${i + 1} name`}
-                <input name={`mate${i}Name`} required maxLength={120} defaultValue={mate?.name ?? ""} />
-              </label>
-              <label className="field">
-                {`Teammate ${i + 1} email`}
-                <input name={`mate${i}Email`} type="email" required maxLength={254} defaultValue={mate?.email ?? ""} />
-              </label>
-            </div>
-          ))}
         </fieldset>
       )}
+      {rows.map((r, i) => (
+        <fieldset key={r.key} className="teammate">
+          <legend>{`Teammate ${i + 1}`}</legend>
+          {rows.length > fewest && (
+            <button type="button" className="link-button remove-mate" onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>
+              Remove
+            </button>
+          )}
+          <div className="form-row">
+            <label className="field">Full name<input name={`m${r.key}-name`} required maxLength={120} defaultValue={r.values.name ?? ""} /></label>
+            <label className="field">Email<input name={`m${r.key}-email`} type="email" required maxLength={254} defaultValue={r.values.email ?? ""} /></label>
+            <label className="field">Mobile number<input name={`m${r.key}-phone`} type="tel" required maxLength={24} placeholder="+91 98765 43210" defaultValue={r.values.phone ?? ""} /></label>
+            <label className="field">College<input name={`m${r.key}-college`} required maxLength={160} defaultValue={r.values.college ?? ""} /></label>
+            <label className="field">Department<input name={`m${r.key}-department`} required maxLength={120} defaultValue={r.values.department ?? ""} /></label>
+            <label className="field">
+              Current year
+              <select name={`m${r.key}-year`} required defaultValue={r.values.year ?? ""}>
+                <option value="" disabled>Choose…</option>
+                {years.map((y) => <option key={y}>{y}</option>)}
+              </select>
+            </label>
+          </div>
+        </fieldset>
+      ))}
+      {rows.length < most && (
+        <button type="button" className="button add-mate" onClick={() => setRows([...rows, row()])}>
+          + Add teammate ({rows.length + 1} of {most})
+        </button>
+      )}
       {message && <p className="feedback" role="alert">{message}</p>}
-      {saved && <p className="feedback success" role="status">{registered ? "Your registration is saved." : "You’re registered."}</p>}
       <div className="actions">
         <button className="button primary" disabled={!!busy}>
-          {busy === "save" ? "Saving…" : registered ? "Update registration" : "Submit registration"}
+          {busy === "save" ? "Saving…" : registered ? "Save changes" : "Submit registration"}
         </button>
         {registered && (
           <button type="button" className="button" disabled={!!busy} onClick={cancel}>

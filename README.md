@@ -1,6 +1,6 @@
 # Electronics Club · IIT Guwahati
 
-A Next.js App Router application for the club’s public pages and member authentication. The home page, Embedded 101 artwork, and shared design system draw on the supplied 18-page poster series. The team, projects, events and announcements live in MongoDB and are managed in the admin panel at `/admin`. Photos are hosted on Cloudinary.
+A Next.js App Router application for the club’s public pages and member authentication. The home page and shared design system draw on the supplied 18-page poster series. The team, projects, events and announcements live in MongoDB and are managed in the admin panel at `/admin`. Photos are hosted on Cloudinary.
 
 ## Run locally
 
@@ -54,24 +54,26 @@ The integration suite starts the production build on a temporary port with a dis
 
 ## Event registration
 
-Administrators create events in the admin panel under **Events**. Give each one a URL slug, a name and a summary. The other fields (description, start time, venue and capacity) are optional. An event is listed on `/events` and opens at `/events/<slug>` only after **published** is set. Members can register only while **registration status** is `open`. Set it to `closed` to stop new registrations and cancellations. Leave capacity empty for unlimited seats. Members register through a form at `/events/<slug>/register`, which requires sign-in. The form asks for college and year of study. When **team size** is above 1, it also asks for a team name and each teammate’s name and email. Members can update their details or cancel while registration is open. Embedded 101 is created automatically on the first database connection (slug `embedded-101`, teams of three, registration open). After that, the admin panel controls it, and later edits are never overwritten.
+Administrators create events in the admin panel under **Events**. Each needs a URL slug, a name, a summary and a **minimum team size**; the maximum defaults to the minimum. Team sizes include the leader, so 1 and 1 is a solo event. An optional **WhatsApp group link** (`https://chat.whatsapp.com/…`) is shown to teams after they register and included in their confirmation email. An event appears on `/events` and at `/events/<slug>` only after **published** is set, and accepts registrations while **registration status** is `open`. **Maximum teams** limits how many teams can register. Every event, including Embedded 101, lives only in the database and uses the shared `/events/<slug>` page. An optional Cloudinary **poster** appears on its card and page. Tick **Feature on the home page** to show an event in the home page's featured slot and hero button (one event at a time); with none ticked, the next open event is shown.
 
-- Members must be signed in with a verified email and a mobile number. A registration copies the member's name, email and phone at the time they register.
+- Accounts need a complete profile: name, mobile, college, department and current year. Email sign-up asks for these up front; Google sign-up asks on the profile step, with the Google name pre-filled and editable. Every account gets a **User ID** (`EC26-U00042`). Older accounts are asked to complete their profile on their next visit and receive a User ID then.
+- The signed-in member registers as **team leader**. Their Participant ID is their User ID, and their profile is copied onto the registration. They enter a team name and each teammate's name, email, mobile, college, department and year. The team gets a **Team ID** (`EC26-T0007`) and every teammate a **Participant ID** (`EC26-P00123`). IDs come from atomic counters in the `id_counters` collection and are never reused. Editing a team keeps its IDs; new teammates get new ones.
+- After the first successful registration, the leader sees the team with all IDs and the WhatsApp button, and receives a confirmation email listing the team and the WhatsApp link. Edits do not send another email.
 - Seats are counted on the event. The capacity check, the seat count and the registration write commit in one transaction, so concurrent registrations can't overbook an event. Registering twice has no effect. A cancelled member can register again while seats remain.
 - Registrations are read-only in the admin panel. The seat counter can't be edited there.
-- Administrators download registrations as CSV from **Admin → Registrations**, an event's page, **My account**, or `/admin/export/registrations.csv`. Add `?event=<id>` to export a single event, and `&status=cancelled` or `&status=all` to change which registrations are included (the default is active ones only). The columns are member name, email, phone, event, college, year, team, teammates, registration time (UTC) and status. Cells that start with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with `'` so spreadsheets treat them as text.
+- Administrators download registrations as CSV from **Admin → Registrations**, an event's page, **My account**, or `/admin/export/registrations.csv`. Add `?event=<id>` to export a single event, and `&status=cancelled` or `&status=all` to change which registrations are included (the default is active ones only). The CSV has one row per participant: event, Team ID, team name, role, Participant ID, name, email, phone, college, department, year, registration time (UTC) and status. Cells that start with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with `'` so spreadsheets treat them as text.
 
 ## Admin panel
 
 The admin panel is part of the website at `/admin`, so it deploys to Vercel with everything else. Guests are sent to sign in. Signed-in members who aren't administrators get the ordinary 404 page. Every admin page and every `/api/admin/*` write checks on the server for the administrator role, a verified email and a mobile number. Writes also require a same-origin JSON request.
 
 - **Overview:** unanswered queries, active registrations, open events and live announcements.
-- **Events:** create events and edit their details, schedule (start times are entered in IST), capacity, team size, registration status and publishing. Each event page lists its registrations and has a CSV download.
+- **Events:** create events and edit their details, schedule (start times are entered in IST), capacity, minimum and maximum team size, WhatsApp group link, registration status and publishing. Each event page lists its registrations and has a CSV download.
 - **Registrations:** filter by event and status, view college and team details, and download CSV.
-- **Queries:** reply to member questions. Only the reply changes; the member's question and contact details stay as submitted.
+- **Queries:** reply to member questions. Members can keep up to 3 queries at a time (answered or not) and delete their own to ask more, which keeps storage small on the free MongoDB tier. Only the reply changes; the member's question and contact details stay as submitted.
 - **Announcements:** create drafts, edit them and publish them to the home page.
 - **Members:** search members, give someone administrator access, or remove it. Admins can't remove their own access.
-- **Team** and **Projects:** add, edit, reorder, hide or delete entries. Photos are Cloudinary URLs (see below).
+- **Team** and **Projects:** add, edit, reorder, hide or delete entries. Photos are Cloudinary URLs (see below). Projects can also link to their GitHub repository (`https://github.com/…`), shown as a "View on GitHub" button.
 
 ### Team, projects and Cloudinary photos
 

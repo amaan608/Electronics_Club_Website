@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 import { origin, secret } from "./config";
 import { RateBucket } from "./models";
+import { studyYears } from "./profile";
 
 export class InputError extends Error {
   constructor(
@@ -64,15 +65,33 @@ export function passwordFields(data: Record<string, unknown>) {
     throw new InputError("The passwords do not match.");
   return data.password;
 }
-export function memberDetails(data: Record<string, unknown>, confirmName = false) {
-  const name = typeof data.name === "string" ? data.name.trim() : "";
-  if (!name || name.length > 120) throw new InputError("Enter your full name (up to 120 characters).");
-  if (confirmName && (typeof data.confirmName !== "string" || data.confirmName.trim() !== name))
-    throw new InputError("The two names must match.");
-  const digits = typeof data.phone === "string" ? data.phone.trim().replace(/[ ()-]/g, "") : "";
+function text(value: unknown, message: string, max: number) {
+  const result = typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+  if (!result || result.length > max) throw new InputError(message);
+  return result;
+}
+// Normalises a mobile number: ten digits become +91…, otherwise an international number is required.
+export function phoneNumber(value: unknown, who = "your") {
+  const digits = typeof value === "string" ? value.trim().replace(/[ ()-]/g, "") : "";
   const phone = /^\d{10}$/.test(digits) ? "+91" + digits : digits;
-  if (!/^\+[1-9]\d{7,14}$/.test(phone)) throw new InputError("Enter a 10-digit Indian mobile number or include your country code.");
-  return { name, phone };
+  if (!/^\+[1-9]\d{7,14}$/.test(phone))
+    throw new InputError(`Enter ${who} 10-digit mobile number, or include the country code.`);
+  return phone;
+}
+export function studyYear(value: unknown, who = "your") {
+  if (typeof value !== "string" || !(studyYears as readonly string[]).includes(value))
+    throw new InputError(`Choose ${who} current year of study.`);
+  return value;
+}
+// The sign-up profile: name, mobile, college, department and current year.
+export function profileDetails(data: Record<string, unknown>) {
+  return {
+    name: text(data.name, "Enter your full name (up to 120 characters).", 120),
+    phone: phoneNumber(data.phone),
+    college: text(data.college, "Enter your college or institute (up to 160 characters).", 160),
+    department: text(data.department, "Enter your department (up to 120 characters).", 120),
+    year: studyYear(data.year),
+  };
 }
 export async function requestBody(
   req: Request,

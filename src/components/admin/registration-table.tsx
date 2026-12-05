@@ -1,6 +1,7 @@
 import type { registrationRows } from "@/lib/registration-export";
 
 type Row = Awaited<ReturnType<typeof registrationRows>>[number];
+// One row per team; each participant is listed with their Participant ID and contact details.
 export function RegistrationTable({ rows, showEvent = true }: { rows: Row[]; showEvent?: boolean }) {
   if (!rows.length) return <p className="empty-state">No registrations match.</p>;
   return (
@@ -8,10 +9,9 @@ export function RegistrationTable({ rows, showEvent = true }: { rows: Row[]; sho
       <table className="admin-table">
         <thead>
           <tr>
-            <th>Member</th>
-            {showEvent && <th>Event</th>}
-            <th>College</th>
             <th>Team</th>
+            {showEvent && <th>Event</th>}
+            <th>Participants</th>
             <th>Registered</th>
             <th>Status</th>
           </tr>
@@ -20,20 +20,27 @@ export function RegistrationTable({ rows, showEvent = true }: { rows: Row[]; sho
           {rows.map((r) => (
             <tr key={r.id}>
               <td>
-                <span className="item-title">{r.name}</span>
-                <span className="item-meta"><a href={`mailto:${r.email}`}>{r.email}</a></span>
-                <span className="item-meta">{r.phone}</span>
+                <span className="item-title mono">{r.teamCode || "—"}</span>
+                {r.teamName && <span className="item-meta">{r.teamName}</span>}
               </td>
               {showEvent && <td>{r.event}</td>}
               <td>
-                {r.college || "—"}
-                {r.year && <span className="item-meta">{r.year}</span>}
-              </td>
-              <td>
-                {r.teamName ? <span className="item-title">{r.teamName}</span> : "—"}
-                {r.teammates.map((m) => (
-                  <span className="item-meta" key={m.email}>{m.name} · {m.email}</span>
-                ))}
+                <ul className="participant-list">
+                  {r.participants.map((p) => (
+                    <li key={p.email}>
+                      <span className="item-title">
+                        {p.name} <span className="mono">{p.participantId}</span>
+                        {p.role === "Leader" && <span className="badge">Leader</span>}
+                      </span>
+                      <span className="item-meta">
+                        <a href={`mailto:${p.email}`}>{p.email}</a>{p.phone && ` · ${p.phone}`}
+                      </span>
+                      {(p.college || p.department) && (
+                        <span className="item-meta">{[p.college, p.department, p.year].filter(Boolean).join(" · ")}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               </td>
               <td>
                 {r.registeredAt.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}

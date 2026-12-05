@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { currentSession } from "@/lib/member-access";
-import { publishedEvent, registrationOf } from "@/lib/events";
+import { publishedEvent, registrationOf, teamOf, teamRange } from "@/lib/events";
 
 type EventRecord = NonNullable<Awaited<ReturnType<typeof publishedEvent>>>;
 export function seatsLeft(event: EventRecord) {
@@ -21,29 +21,37 @@ export async function EventRegistration({ event }: { event: EventRecord }) {
   const left = seatsLeft(event);
   const form = `/events/${event.slug}/register`;
   let body: React.ReactNode;
-  if (registered)
+  const team = registered && registration ? teamOf(registration) : null;
+  const { min, max } = teamRange(event);
+  if (team)
     body = <>
-      <p>You’re registered{registration?.details?.teamName ? <> with team <strong>{registration.details.teamName}</strong></> : null}.</p>
-      <Link className="button" href={form}>{open ? "View or edit registration" : "View registration"}</Link>
+      <p>
+        You’re registered{team.teamName ? <> with team <strong>{team.teamName}</strong></> : null}
+        {team.teamCode && <> · Team ID <span className="mono">{team.teamCode}</span></>}.
+      </p>
+      <div className="card-actions">
+        <Link className="button" href={form}>{open ? "View or edit registration" : "View registration"}</Link>
+        {event.whatsappLink && <a className="button whatsapp" href={event.whatsappLink} target="_blank" rel="noopener noreferrer">WhatsApp group</a>}
+      </div>
     </>;
   else if (!open)
     body = <p>{event.registrationStatus === "closed" ? "Registration for this event has closed." : "Registration hasn’t opened yet. Check the announcements for dates."}</p>;
-  else if (left === 0) body = <p>All seats are taken.</p>;
+  else if (left === 0) body = <p>All team spots are taken.</p>;
   else if (!session)
     body = <>
-      <p>Sign in with your club account to fill in the registration form.</p>
+      <p>Sign in to your account to fill in the registration form.</p>
       <Link className="button primary" href={`/login?next=${encodeURIComponent(form)}`}>Sign in to register</Link>
     </>;
   else
     body = <>
-      <p>{(event.teamSize ?? 1) > 1 ? `Register your team of ${event.teamSize}. You’ll need your teammates’ names and emails.` : "Fill in a short form to reserve your seat."}</p>
+      <p>{max > 1 ? `Teams of ${min === max ? min : `${min}–${max}`}, including you. Have your teammates’ names, emails, mobile numbers, colleges, departments and years ready.` : "Fill in a short form to reserve your spot."}</p>
       <Link className="button primary" href={form}>Register now</Link>
     </>;
   return (
     <section className="surface registration-panel" aria-labelledby="registration-title">
       <p className="sup"><span className="square" />{registered ? "Registered" : statusLabel(event)}</p>
       <h2 id="registration-title">Registration</h2>
-      {left !== null && open && !registered && left > 0 && <p>{left} {left === 1 ? "seat" : "seats"} left.</p>}
+      {left !== null && open && !registered && left > 0 && <p>{left} team {left === 1 ? "spot" : "spots"} left.</p>}
       {body}
     </section>
   );

@@ -32,9 +32,16 @@ export default async function Projects() {
                 {p.category && <p className="sup">{p.category}</p>}
                 <h2>{p.title}</h2>
                 <p>{p.description}</p>
-                <Link className="text-link" href={`/projects/${p.slug}`}>
-                  Project details
-                </Link>
+                <div className="card-actions">
+                  <Link className="text-link" href={`/projects/${p.slug}`}>
+                    Project details
+                  </Link>
+                  {p.github && (
+                    <a className="text-link" href={p.github} target="_blank" rel="noopener noreferrer">
+                      GitHub ↗
+                    </a>
+                  )}
+                </div>
               </div>
             </article>
           ))}

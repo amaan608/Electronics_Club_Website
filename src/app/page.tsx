@@ -6,6 +6,7 @@ import { Domains, Loop, Stats, TeamStrip, Ticker } from "@/components/landing";
 import { RevealObserver, ScrambleText } from "@/components/motion";
 import { database } from "@/lib/db";
 import { ClubEvent, Project, TeamMember } from "@/lib/community-models";
+import { featuredEvent } from "@/lib/events";
 
 async function homeData() {
   if (!process.env.MONGODB_URI) return null;
@@ -19,7 +20,8 @@ async function homeData() {
 }
 
 export default async function Home() {
-  const data = await homeData().catch(() => null);
+  const [data, featured] = await Promise.all([homeData().catch(() => null), featuredEvent().catch(() => null)]);
+  const canRegister = featured?.registrationStatus === "open";
   return (
     <div className="wrap">
       <RevealObserver />
@@ -40,9 +42,15 @@ export default async function Home() {
             systems, and the hardware that brings ideas to life.
           </p>
           <div className="actions">
-            <Link href="/events/embedded-101/register" className="button primary">
-              Register for Embedded 101
-            </Link>
+            {featured && canRegister ? (
+              <Link href={`/events/${featured.slug}/register`} className="button primary">
+                {`Register for ${featured.name}`}
+              </Link>
+            ) : (
+              <Link href="/events" className="button primary">
+                Explore events
+              </Link>
+            )}
             <Link href="/projects" className="button">
               Our projects
             </Link>
@@ -67,7 +75,11 @@ export default async function Home() {
               All events
             </Link>
           </div>
-          <EventCard />
+          {featured ? (
+            <EventCard event={featured} />
+          ) : (
+            <p className="events-status">The next event will be announced soon.</p>
+          )}
         </section>
         <Announcements />
       </div>

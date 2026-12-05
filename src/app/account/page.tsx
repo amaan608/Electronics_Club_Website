@@ -1,3 +1,4 @@
+import { ScrambleText } from "@/components/motion";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { currentSession } from "@/lib/member-access";
@@ -7,6 +8,7 @@ import { MemberForm } from "@/components/member-form";
 import { registrationsOf } from "@/lib/events";
 import { ClubEvent, MemberQuery } from "@/lib/community-models";
 import { eventDate } from "@/lib/format";
+import { isProfileComplete } from "@/lib/profile";
 export const metadata = { title: "Member account", robots: { index: false } };
 
 function initials(name: string) {
@@ -20,7 +22,7 @@ export default async function Account() {
   const session = await currentSession();
   if (!session) redirect("/login");
   const { user } = session;
-  if (!user.phone) redirect("/complete-profile");
+  if (!isProfileComplete(user)) redirect("/complete-profile");
   const isAdmin = user.role === "admin";
   const [registrations, queries, events] = await Promise.all([
     registrationsOf(user.id),
@@ -38,8 +40,9 @@ export default async function Account() {
             <span className="square" />
             {isAdmin ? "CLUB ADMINISTRATOR" : "CLUB MEMBER"}
           </p>
-          <h1 className="display account-name">{user.name}</h1>
+          <h1 className="display account-name"><ScrambleText text={user.name} /></h1>
           <p className="account-meta">
+            <span className="mono">{user.userCode}</span>
             <span>{user.email}</span>
             <span>Member since {since(user.createdAt)}</span>
           </p>
@@ -63,12 +66,16 @@ export default async function Account() {
           <dl className="mini-sheet">
             <div><dt>Full name</dt><dd>{user.name}</dd></div>
             <div><dt>Email</dt><dd>{user.email}{user.emailVerified && <span className="badge">Verified</span>}</dd></div>
+            <div><dt>User ID</dt><dd className="mono">{user.userCode}</dd></div>
             <div><dt>Mobile</dt><dd>{user.phone}</dd></div>
+            <div><dt>College</dt><dd>{user.college}</dd></div>
+            <div><dt>Department</dt><dd>{user.department}</dd></div>
+            <div><dt>Year</dt><dd>{user.year}</dd></div>
           </dl>
           <details className="edit-profile">
             <summary>Edit details</summary>
             <p className="form-hint">Changes apply to new registrations and queries. Your email can’t be changed here.</p>
-            <MemberForm mode="profile" editing name={user.name} phone={user.phone} next="/account" />
+            <MemberForm mode="profile" editing values={{ name: user.name, phone: user.phone, college: user.college, department: user.department, year: user.year }} next="/account" />
           </details>
         </section>
 
@@ -84,6 +91,7 @@ export default async function Account() {
                     <span className="item-meta">
                       {eventDate(r.event.startsAt)}
                       {r.teamName && <> · Team {r.teamName}</>}
+                      {r.teamCode && <> · {r.teamCode}</>}
                     </span>
                   </div>
                   <Link className="text-link" href={`/events/${r.event.slug}/register`}>
@@ -95,7 +103,7 @@ export default async function Account() {
           ) : (
             <div className="empty-state">
               <p>You haven’t registered for any events yet.</p>
-              <Link className="button" href="/events/embedded-101/register">Register for Embedded 101</Link>
+              <Link className="button" href="/events">Browse events</Link>
             </div>
           )}
         </section>

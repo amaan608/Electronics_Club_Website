@@ -15,6 +15,8 @@ export async function POST(req: Request, ctx: RouteContext<"/api/admin/events/[i
       else set[key] = value;
     }
     found(await ClubEvent.findByIdAndUpdate(id, { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}) }, { runValidators: true }));
+    // Only one event holds the home page's featured slot.
+    if (input.featured) await ClubEvent.updateMany({ _id: { $ne: id }, featured: true }, { $set: { featured: false } });
     return {};
   });
 }

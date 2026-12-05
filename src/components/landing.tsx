@@ -71,7 +71,7 @@ export function Domains() {
 const loop = [
   { word: "Learn", text: "Workshops and courses that start from your first LED and go all the way to RTOS." },
   { word: "Build", text: "Club projects with real hardware, real deadlines and seniors who have broken it before." },
-  { word: "Compete", text: "Hackathons and national contests like Embedded 101, in teams that ship." },
+  { word: "Compete", text: "Hackathons and national-level contests, in teams that ship." },
 ];
 export function Loop() {
   return (

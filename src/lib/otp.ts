@@ -5,7 +5,8 @@ import { after } from "next/server";
 import { database } from "./db";
 import { Account, Challenge, User } from "./models";
 import { deliverCode, type Purpose } from "./mail";
-import { digest, InputError, memberDetails, passwordFields, rateLimit } from "./guards";
+import { digest, InputError, profileDetails, passwordFields, rateLimit } from "./guards";
+import { nextId } from "./ids";
 
 const minute = 60_000;
 const lifetime = 5 * minute;
@@ -37,14 +38,17 @@ export async function issueCode(
   const now = Date.now();
   const binding = resend ? existingBinding : randomBytes(32).toString("hex");
   if (!binding) throw new InputError("Start the form again to request a code.");
-  let pendingName: string | undefined;
-  let pendingPhone: string | undefined;
-  let pendingPasswordHash: string | undefined;
+  let pending: Record<string, string> | undefined;
   if (purpose === "register" && !resend) {
-    const details = memberDetails(data);
-    pendingName = details.name;
-    pendingPhone = details.phone;
-    pendingPasswordHash = await hashPassword(passwordFields(data));
+    const details = profileDetails(data);
+    pending = {
+      pendingName: details.name,
+      pendingPhone: details.phone,
+      pendingCollege: details.college,
+      pendingDepartment: details.department,
+      pendingYear: details.year,
+      pendingPasswordHash: await hashPassword(passwordFields(data)),
+    };
   }
   const previous = await Challenge.findOne({ email, purpose }).lean();
   if (previous && previous.sentAt.getTime() + minute > now) {
@@ -87,7 +91,7 @@ export async function issueCode(
           sentAt: new Date(now),
           expiresAt: new Date(now + lifetime),
           cleanupAt: new Date(now + 30 * minute),
-          ...(pendingPasswordHash ? { pendingName, pendingPhone, pendingPasswordHash } : {}),
+          ...(pending ?? {}),
         },
         $unset: { grantHash: 1, grantExpiresAt: 1 },
       },
@@ -184,8 +188,8 @@ export async function verifyCode(
     if (purpose === "register") {
       if (!challenge.pendingName || !challenge.pendingPasswordHash)
         throw invalidCode();
-      if (!challenge.pendingPhone)
-        throw new InputError("Please start registration again to add your mobile number.");
+      if (!challenge.pendingPhone || !challenge.pendingCollege || !challenge.pendingDepartment || !challenge.pendingYear)
+        throw new InputError("Please start registration again to add your profile details.");
       // Google may have created this mailbox's account while the code was in transit.
       if (await User.exists({ email }).session(session)) return false;
       const [user] = await User.create(
@@ -193,6 +197,10 @@ export async function verifyCode(
           {
             name: challenge.pendingName,
             phone: challenge.pendingPhone,
+            college: challenge.pendingCollege,
+            department: challenge.pendingDepartment,
+            year: challenge.pendingYear,
+            userCode: await nextId("user", session),
             email,
             emailVerified: true,
             role: "member",
