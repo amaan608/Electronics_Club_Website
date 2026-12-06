@@ -1,13 +1,15 @@
-import { after } from "next/server";
+// Registration confirmation emails are paused for now (only sign-up/recovery codes are emailed).
+// To restore them, uncomment the two imports below and the block marked "Confirmation email" further down.
+// import { after } from "next/server";
 import { currentSession } from "@/lib/member-access";
 import { failure, InputError, rateLimit, requestBody } from "@/lib/guards";
 import { changeRegistration } from "@/lib/events";
 import { eventSlug } from "@/lib/community-models";
-import { sendRegistrationEmail } from "@/lib/mail";
+// import { sendRegistrationEmail } from "@/lib/mail";
 import { isProfileComplete } from "@/lib/profile";
 
 export const runtime = "nodejs";
-// Leaves time for the confirmation email, including a fallback to the backup SMTP account.
+// Leaves time for the confirmation email (currently paused), including a fallback to the backup SMTP account.
 export const maxDuration = 60;
 export async function POST(req: Request, ctx: RouteContext<"/api/events/[slug]/registration">) {
   try {
@@ -23,17 +25,17 @@ export async function POST(req: Request, ctx: RouteContext<"/api/events/[slug]/r
     if (intent !== "register" && intent !== "cancel") throw new InputError("Unknown registration action.");
     await rateLimit("event-registration:" + user.id, 20, 900);
     const result = await changeRegistration(slug, user, intent, data);
-    // The confirmation goes to the signed-in leader once, when the team first registers.
-    if (result.status === "registered" && result.team) {
-      const team = result.team;
-      after(async () => {
-        try {
-          await sendRegistrationEmail(user.email, result.event, team);
-        } catch {
-          console.error("Registration confirmation email could not be delivered.");
-        }
-      });
-    }
+    // Confirmation email (paused). The confirmation goes to the signed-in leader once, when the team first registers.
+    // if (result.status === "registered" && result.team) {
+    //   const team = result.team;
+    //   after(async () => {
+    //     try {
+    //       await sendRegistrationEmail(user.email, result.event, team);
+    //     } catch {
+    //       console.error("Registration confirmation email could not be delivered.");
+    //     }
+    //   });
+    // }
     return Response.json(
       { status: result.status, team: result.team, whatsappLink: result.event.whatsappLink ?? null },
       { headers: { "Cache-Control": "no-store" } },

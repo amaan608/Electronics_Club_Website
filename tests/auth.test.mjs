@@ -566,8 +566,9 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     assert.equal(firstBody.status,"registered");assert.equal(firstBody.whatsappLink,group);
     assert.match(firstBody.team.teamCode,/^EC\d{2}-T\d{4}$/);
     assert.equal(firstBody.team.participants[0].participantId,leaderCode,"The leader's Participant ID is their User ID");
-    const confirmation=await until(()=>inbox.find((m)=>m.email==="google@example.test"&&m.source.includes("Soldering lab night")),"Registration email was not sent");
-    assert.ok(confirmation.source.includes(group)&&confirmation.source.includes(firstBody.team.teamCode));
+    // Registration confirmation emails are paused, so nothing should be mailed.
+    await delay(300);
+    assert.ok(!inbox.some((m)=>m.source.includes("Soldering lab night")),"Registration emails are paused");
     assert.ok((await(await fetch(url+"/events/"+slug+"/register",{headers:{cookie:memberCookie}})).text()).includes(group),"WhatsApp link shows after registering");
     assert.equal((await register(slug,"register",memberCookie)).status,200,"Registering twice is idempotent");
     assert.equal(await db.collection("event_registrations").countDocuments({event:event._id,status:"registered"}),1);
@@ -650,8 +651,6 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     const [leader,p1,p2]=okBody.team.participants;
     assert.equal(leader.role,"Leader");assert.match(p1.participantId,/^EC\d{2}-P\d{5}$/);assert.match(p2.participantId,/^EC\d{2}-P\d{5}$/);
     assert.notEqual(p1.participantId,p2.participantId);
-    const mailed=await until(()=>inbox.find((m)=>m.email==="google@example.test"&&m.source.includes("Embedded 101")),"Team confirmation email was not sent");
-    assert.ok(mailed.source.includes("Ria Das")&&mailed.source.includes(p2.participantId)&&mailed.source.includes(okBody.team.teamCode));
     // Edits keep the Team ID and existing Participant IDs; a new teammate gets a new ID; no second email.
     const nia=mate("Nia Bose","nia@example.test");
     const edited=await send(memberCookie,{teamName:"Bit Bangers 2",members:[ria,nia]});
@@ -663,7 +662,7 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     assert.equal(saved.teamName,"Bit Bangers 2");assert.equal(saved.members.length,2);assert.equal(saved.members[1].email,"nia@example.test");
     assert.equal(saved.college,"NIT Silchar","The leader's profile is copied onto the registration");
     await delay(300);
-    assert.equal(inbox.filter((m)=>m.email==="google@example.test"&&m.source.includes("Embedded 101")).length,1,"Edits don't send another email");
+    assert.equal(inbox.filter((m)=>m.email==="google@example.test"&&m.source.includes("Embedded 101")).length,0,"Registration emails are paused");
     assert.equal((await db.collection("events").findOne({_id:seeded._id})).registeredCount,1,"Editing keeps one seat");
     assert.ok((await(await fetch(url+"/account",{headers:{cookie:memberCookie}})).text()).includes("Bit Bangers 2"));
     const sheet=await(await fetch(adminUrl+"/export/registrations.csv?event="+seeded._id,{headers:{cookie:adminCookie}})).text();
@@ -799,7 +798,10 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     assert.equal((await db.collection("user").findOne({email})).userCode,updated.userCode,"Saving again keeps the same User ID");
   });
   await t.test("emails fall back to the backup SMTP account when the main one fails",async()=>{
-    assert.ok(inbox.some((m)=>m.account==="fixture"),"Normally the main account sends");
+    jar.clear();
+    assert.equal((await request("/api/member/request",{...signup,email:"mainok@example.test"})).status,200);
+    const normal=await until(()=>inbox.find((m)=>m.email==="mainok@example.test"),"No code email arrived");
+    assert.equal(normal.account,"fixture","Normally the main account sends");
     assert.ok(!inbox.some((m)=>m.account==="backup"),"The backup is unused while the main account works");
     smtp.mainDown=true;
     try {
