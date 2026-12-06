@@ -11,14 +11,25 @@ import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-600.css";
 import "./globals.css";
 
+const siteName = "Electronics Club, IIT Guwahati";
+const description =
+  "Explore the Electronics Club at IIT Guwahati. Discover embedded systems events, student projects and the team behind the work.";
+// Site icons come from app/icon.png and app/apple-icon.png (square, light background, Google-friendly sizes).
 export const metadata: Metadata = {
-  icons: {icon:"/art/club-logo.png"},
+  metadataBase: process.env.BETTER_AUTH_URL ? new URL(process.env.BETTER_AUTH_URL) : undefined,
+  applicationName: siteName,
   title: {
     default: "Electronics Club · IIT Guwahati",
     template: "%s · Electronics Club",
   },
-  description:
-    "Explore the Electronics Club at IIT Guwahati. Discover embedded systems events, student projects and the team behind the work.",
+  description,
+  openGraph: {
+    type: "website",
+    siteName,
+    // No og:title here so inner pages aren't all shared as the home page; crawlers fall back to <title>.
+    locale: "en_IN",
+    images: [{ url: "/art/club-logo.png", width: 333, height: 333, alt: "Electronics Club logo" }],
+  },
 };
 export default async function Layout({
   children,

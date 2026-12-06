@@ -19,11 +19,27 @@ async function homeData() {
   return { team, projects, events };
 }
 
+function siteData() {
+  const url = process.env.BETTER_AUTH_URL ? new URL("/", process.env.BETTER_AUTH_URL).href : undefined;
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "Electronics Club, IIT Guwahati",
+    alternateName: "Electronics Club IITG",
+    url,
+  };
+}
+
 export default async function Home() {
   const [data, featured] = await Promise.all([homeData().catch(() => null), featuredEvent().catch(() => null)]);
   const canRegister = featured?.registrationStatus === "open";
   return (
     <div className="wrap">
+      {/* Tells Google the site's name, so results show "Electronics Club" instead of "Vercel". */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(siteData()).replace(/</g, "\\u003c") }}
+      />
       <RevealObserver />
       <section className="hero">
         <div className="hero-copy">
