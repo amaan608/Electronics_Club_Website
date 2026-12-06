@@ -7,6 +7,8 @@ import { sendRegistrationEmail } from "@/lib/mail";
 import { isProfileComplete } from "@/lib/profile";
 
 export const runtime = "nodejs";
+// Leaves time for the confirmation email, including a fallback to the backup SMTP account.
+export const maxDuration = 60;
 export async function POST(req: Request, ctx: RouteContext<"/api/events/[slug]/registration">) {
   try {
     const { slug } = await ctx.params;

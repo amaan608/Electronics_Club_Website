@@ -7,20 +7,55 @@ export type Purpose = "register" | "recover";
 type Message = { subject: string; text: string; html: string };
 type EventInfo = { name: string; slug: string; startsAt?: Date | null; venue?: string | null; whatsappLink?: string | null };
 
-function transport() {
-  const port = Number(setting("SMTP_PORT"));
+type SmtpAccount = { host: string; port: number; user: string; pass: string; from: string };
+
+// The main account (SMTP_*) and, if configured, a backup (SMTP_BACKUP_*). Read lazily so a
+// missing main setting still lets the backup try.
+function accounts(): (() => SmtpAccount)[] {
+  const main = () => ({
+    host: setting("SMTP_HOST"), port: Number(setting("SMTP_PORT")),
+    user: setting("SMTP_USER"), pass: setting("SMTP_PASSWORD"), from: setting("SMTP_FROM"),
+  });
+  const env = process.env;
+  if (!env.SMTP_BACKUP_HOST || !env.SMTP_BACKUP_USER || !env.SMTP_BACKUP_PASSWORD) return [main];
+  const backup = () => ({
+    host: env.SMTP_BACKUP_HOST!, port: Number(env.SMTP_BACKUP_PORT || 587),
+    user: env.SMTP_BACKUP_USER!, pass: env.SMTP_BACKUP_PASSWORD!,
+    from: env.SMTP_BACKUP_FROM || setting("SMTP_FROM"),
+  });
+  return [main, backup];
+}
+function transport(a: SmtpAccount) {
   return nodemailer.createTransport({
-    host: setting("SMTP_HOST"),
-    port,
-    secure: port === 465,
-    requireTLS: port !== 465,
-    auth: { user: setting("SMTP_USER"), pass: setting("SMTP_PASSWORD") },
+    host: a.host,
+    port: a.port,
+    secure: a.port === 465,
+    requireTLS: a.port !== 465,
+    auth: { user: a.user, pass: a.pass },
     connectionTimeout: 8000,
     greetingTimeout: 8000,
     socketTimeout: 12000,
     disableFileAccess: true,
     disableUrlAccess: true,
   });
+}
+// Sends through the main account; if that fails for any reason (daily limit, bad password, outage),
+// tries the backup once. Throws only when every configured account failed.
+async function send(to: { name: string; address: string }, message: Message) {
+  const list = accounts();
+  let lastError: unknown;
+  for (const [i, account] of list.entries()) {
+    try {
+      const a = account();
+      await transport(a).sendMail({ from: a.from, to, ...message });
+      if (i > 0) console.warn("Email sent through the backup SMTP account.");
+      return;
+    } catch (error) {
+      lastError = error;
+      console.error(i === 0 && list.length > 1 ? "Main SMTP account failed; trying the backup account." : "SMTP account failed.");
+    }
+  }
+  throw lastError;
 }
 
 // The one-time code email, used for email sign-up and for password recovery.
@@ -35,7 +70,7 @@ export function codeMessage(purpose: Purpose, code: string): Message {
   };
 }
 export async function deliverCode(email: string, purpose: Purpose, code: string) {
-  await transport().sendMail({ from: setting("SMTP_FROM"), to: { name: "", address: email }, ...codeMessage(purpose, code) });
+  await send({ name: "", address: email }, codeMessage(purpose, code));
 }
 
 // Everything members typed is escaped before it goes into the HTML email.
@@ -43,11 +78,7 @@ const escape = (value: unknown) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export async function sendRegistrationEmail(to: string, event: EventInfo, team: Team) {
-  await transport().sendMail({
-    from: setting("SMTP_FROM"),
-    to: { name: team.participants[0].name, address: to },
-    ...registrationMessage(event, team, origin()),
-  });
+  await send({ name: team.participants[0].name, address: to }, registrationMessage(event, team, origin()));
 }
 
 // The confirmation sent once to the team leader after a successful registration.

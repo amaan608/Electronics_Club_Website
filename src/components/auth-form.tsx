@@ -149,7 +149,7 @@ export function AuthForm({
         </h1>
         <p>
           {step === "code"
-            ? `If ${email} is eligible, a six-digit code will arrive by email. It expires in five minutes.`
+            ? `If ${email} is eligible, a six-digit code will arrive by email. It expires in five minutes. Can’t find it? Check your spam or junk folder.`
             : step === "password"
               ? "Your email is verified. Choose a new password for your account."
               : mode === "login"

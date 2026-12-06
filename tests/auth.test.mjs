@@ -51,17 +51,16 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
   const certPath = path.join(directory, "mail-ca.pem");
   await writeFile(certPath, cert.cert);
   const inbox = [];
+  const smtp = { mainDown: false };
   const mail = new SMTPServer({
     key: cert.private,
     cert: cert.cert,
     logger: false,
+    // "fixture" is the main SMTP account and "backup" the backup; mainDown simulates the main one failing.
     onAuth(auth, session, done) {
-      done(
-        auth.username === "fixture" && auth.password === "fixture"
-          ? null
-          : new Error("Invalid test credentials"),
-        { user: "fixture" },
-      );
+      const main = auth.username === "fixture" && auth.password === "fixture" && !smtp.mainDown;
+      const backup = auth.username === "backup" && auth.password === "backup-pass";
+      done(main || backup ? null : new Error("Invalid test credentials"), { user: auth.username });
     },
     onData(stream, session, done) {
       const chunks = [];
@@ -74,6 +73,7 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
           email: session.envelope.rcptTo[0].address,
           code: source.match(/\b\d{6}\b(?=<\/p>)/)?.[0],
           source,
+          account: session.user,
         });
         done();
       });
@@ -110,6 +110,11 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
         SMTP_USER: "fixture",
         SMTP_PASSWORD: "fixture",
         SMTP_FROM: "Club <club@example.test>",
+        SMTP_BACKUP_HOST: "127.0.0.1",
+        SMTP_BACKUP_PORT: String(mailPort),
+        SMTP_BACKUP_USER: "backup",
+        SMTP_BACKUP_PASSWORD: "backup-pass",
+        SMTP_BACKUP_FROM: "Club backup <backup@example.test>",
         GOOGLE_CLIENT_ID: "fixture.apps.googleusercontent.com",
         GOOGLE_CLIENT_SECRET: "fixture",
         NODE_EXTRA_CA_CERTS: certPath,
@@ -768,5 +773,47 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     const mate=(name,mail)=>({name,email:mail,phone:"9123456780",college:"IIT Guwahati",department:"ECE",year:"2nd year"});
     const own=await request("/api/events/embedded-101/registration",{intent:"register",teamName:"Ohm Squad",members:[mate("Zed Roy","zed@example.test"),mate("Yan Li","yan@example.test")]},{cookie:adminCookie});
     assert.equal(own.status,200);
+  });
+  await t.test("an account made before the new profile fields completes its profile once",async()=>{
+    const {adminCookie}=shared;
+    // Turn the test account back into a pre-update one: name, email and phone only, no User ID.
+    await db.collection("user").updateOne({email},{$unset:{college:1,department:1,year:1,userCode:1}});
+    assert.equal((await(await fetch(url+"/",{headers:{cookie:adminCookie}})).status),200,"Public pages work as before");
+    const account=await fetch(url+"/account",{headers:{cookie:adminCookie},redirect:"manual"});
+    assert.match(account.headers.get("location")||"",/\/complete-profile/,"My account asks for the missing details");
+    const queries=await fetch(url+"/queries",{headers:{cookie:adminCookie},redirect:"manual"});
+    assert.match(queries.headers.get("location")||"",/\/complete-profile\?next=queries/);
+    const form=await fetch(url+"/events/embedded-101/register",{headers:{cookie:adminCookie},redirect:"manual"});
+    assert.match(form.headers.get("location")||"",/\/complete-profile\?next=%2Fevents%2Fembedded-101%2Fregister/);
+    assert.equal((await request("/api/queries",{subject:"Hi",message:"Hello"},{cookie:adminCookie})).status,403,"Writes wait for a complete profile");
+    const page=await(await fetch(url+"/complete-profile",{headers:{cookie:adminCookie}})).text();
+    assert.ok(page.includes("Test Member")&&page.includes("+919876543210"),"Existing name and phone are pre-filled");
+    assert.equal((await fetch(url+"/admin",{headers:{cookie:adminCookie}})).status,200,"Admins keep panel access meanwhile");
+    const saved=await request("/api/profile",{name:"Test Member",phone:"+919876543210",college:"IIT Guwahati",department:"ECE",year:"4th year"},{cookie:adminCookie});
+    assert.equal(saved.status,200);
+    const updated=await db.collection("user").findOne({email});
+    assert.match(updated.userCode,/^EC\d{2}-U\d{5}$/,"A User ID is issued on completing the profile");
+    assert.equal(updated.year,"4th year");
+    assert.equal((await fetch(url+"/account",{headers:{cookie:adminCookie},redirect:"manual"})).status,200,"Then everything works normally");
+    assert.equal((await request("/api/profile",{name:"Test Member",phone:"+919876543210",college:"IIT Guwahati",department:"ECE",year:"4th year"},{cookie:adminCookie})).status,200);
+    assert.equal((await db.collection("user").findOne({email})).userCode,updated.userCode,"Saving again keeps the same User ID");
+  });
+  await t.test("emails fall back to the backup SMTP account when the main one fails",async()=>{
+    assert.ok(inbox.some((m)=>m.account==="fixture"),"Normally the main account sends");
+    assert.ok(!inbox.some((m)=>m.account==="backup"),"The backup is unused while the main account works");
+    smtp.mainDown=true;
+    try {
+      jar.clear();
+      const address="fallback@example.test";
+      const asked=await request("/api/member/request",{...signup,email:address});
+      assert.equal(asked.status,200);
+      const delivered=await until(()=>inbox.find((m)=>m.email===address),"No email arrived through the backup account");
+      assert.equal(delivered.account,"backup");assert.match(delivered.code,/^\d{6}$/);
+      assert.ok(delivered.source.includes("backup@example.test"),"The backup's own From address is used");
+      assert.equal((await verify("register",delivered.code,address)).status,200,"The code from the backup email works");
+      assert.equal(await db.collection("user").countDocuments({email:address}),1);
+    } finally {
+      smtp.mainDown=false;
+    }
   });
 });

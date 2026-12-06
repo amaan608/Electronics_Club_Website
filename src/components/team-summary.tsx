@@ -6,7 +6,10 @@ export function TeamSummary({ eventName, team, whatsappLink }: { eventName: stri
     <section className="surface team-summary" aria-labelledby="summary-title">
       <p className="sup"><span className="square" />REGISTERED</p>
       <h2 id="summary-title">You’re registered for {eventName}</h2>
-      <p className="register-note">A confirmation with these details was sent to your email.</p>
+      <p className="register-note">
+        A confirmation with these details was sent to your email. If it isn’t in your inbox, check your spam or junk folder.
+        Everything is also saved here and under My account.
+      </p>
       <dl className="summary-ids">
         {team.teamCode && <div><dt>Team ID</dt><dd>{team.teamCode}</dd></div>}
         {team.teamName && <div><dt>Team name</dt><dd>{team.teamName}</dd></div>}
