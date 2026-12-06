@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Navigation } from "@/components/navigation";
 import { Footer } from "@/components/footer";
+import { Analytics } from "@vercel/analytics/next";
 import { readSession } from "@/lib/auth";
 import "@fontsource/doto/latin-900.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
@@ -38,6 +39,8 @@ export default async function Layout({
         <Navigation signedIn={!!session} />
         <main id="main">{children}</main>
         <Footer />
+        {/* Vercel Web Analytics: page views and visitors, no cookies. Only reports on Vercel deployments. */}
+        <Analytics />
       </body>
     </html>
   );

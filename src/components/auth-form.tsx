@@ -149,7 +149,7 @@ export function AuthForm({
         </h1>
         <p>
           {step === "code"
-            ? `If ${email} is eligible, a six-digit code will arrive by email. It expires in five minutes. Can’t find it? Check your spam or junk folder.`
+            ? `If ${email} is eligible, a six-digit code will arrive by email. It expires in five minutes. Can’t find it? Check your spam or junk folder.${mode === "register" ? " Still nothing? Continue with Google below." : ""}`
             : step === "password"
               ? "Your email is verified. Choose a new password for your account."
               : mode === "login"
@@ -260,6 +260,17 @@ export function AuthForm({
         {mode !== "recover" && step === "details" && (
           <>
             <div className="divider">OR</div>
+            <button className="button" disabled={busy} onClick={google}>
+              <b aria-hidden="true">G</b> Continue with Google
+            </button>
+          </>
+        )}
+        {mode === "register" && step === "code" && (
+          // If code emails can't be delivered (for example every sending account hit its daily limit),
+          // Google sign-up needs no code.
+          <>
+            <div className="divider">STILL NO CODE?</div>
+            <p className="form-hint">Sign up with your Google account instead. It doesn’t need an email code.</p>
             <button className="button" disabled={busy} onClick={google}>
               <b aria-hidden="true">G</b> Continue with Google
             </button>
