@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
-import { origin, secret } from "./config";
+import { ipHeader, origin, secret } from "./config";
 import { RateBucket } from "./models";
 import { studyYears } from "./profile";
 
@@ -20,10 +20,11 @@ export function digest(...parts: string[]) {
     .digest("hex");
 }
 export function clientIp(req: Request) {
-  // Vercel sets this header at the edge. Local clients share one conservative bucket.
-  const ip = process.env.VERCEL
-    ? req.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim()
-    : undefined;
+  // Without a trusted header every visitor shares one conservative bucket.
+  const header = ipHeader();
+  const entries = (header && req.headers.get(header)?.split(",")) || [];
+  // Vercel puts the client first; a proxy appending to X-Forwarded-For puts the address it saw last.
+  const ip = (process.env.VERCEL ? entries[0] : entries.at(-1))?.trim();
   return ip && isIP(ip) ? ip : "local";
 }
 export async function rateLimit(key: string, limit: number, seconds: number) {
