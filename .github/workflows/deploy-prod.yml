@@ -16,24 +16,91 @@ jobs:
     name: Building Electronics Club Website prod
     runs-on: self-hosted
     env:
-      SUDO_PASSWORD: ${{ secrets.SUDO_PASSWORD }}
       APP_DIR: /home/techboard/Electronics_Club_Website
       COMPOSE_PROJECT: electronics-club
       CONTAINER_NAME: electronics_club_prod
       NETWORK_NAME: electronics_club_network
     steps:
-      - name: Build and run site
+      - name: Sync code
         run: |
           set -e
           cd "$APP_DIR"
-          # Deploy exactly what is on origin/main; discard any edits made by hand on the server
+          # Deploy exactly what is on origin/main; discard any edits made by hand on the server.
+          # .env is ignored by git, so this never touches it.
           git fetch origin
           git checkout -f main
           git reset --hard origin/main
           git status
+
+      # Writes every GitHub secret that is set into the server's .env, replacing that
+      # variable's line. Secrets that are not set are skipped, so values already in
+      # .env are kept. Values are never printed; GitHub also masks them in logs.
+      # The secrets live only in this step, so they can't override .env in later steps.
+      - name: Update .env from GitHub secrets
+        env:
+          ENV_KEYS: >-
+            MONGODB_URI BETTER_AUTH_URL BETTER_AUTH_SECRET
+            SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD SMTP_FROM
+            GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET
+            SMTP_BACKUP_HOST SMTP_BACKUP_PORT SMTP_BACKUP_USER SMTP_BACKUP_PASSWORD SMTP_BACKUP_FROM
+            APP_PORT DOCKER_HOST_GATEWAY
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          BETTER_AUTH_URL: ${{ secrets.BETTER_AUTH_URL }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          SMTP_BACKUP_HOST: ${{ secrets.SMTP_BACKUP_HOST }}
+          SMTP_BACKUP_PORT: ${{ secrets.SMTP_BACKUP_PORT }}
+          SMTP_BACKUP_USER: ${{ secrets.SMTP_BACKUP_USER }}
+          SMTP_BACKUP_PASSWORD: ${{ secrets.SMTP_BACKUP_PASSWORD }}
+          SMTP_BACKUP_FROM: ${{ secrets.SMTP_BACKUP_FROM }}
+          APP_PORT: ${{ secrets.APP_PORT }}
+          DOCKER_HOST_GATEWAY: ${{ secrets.DOCKER_HOST_GATEWAY }}
+        shell: bash
+        run: |
+          set -eu
+          cd "$APP_DIR"
+          # New files (.env and its temp copy) are readable by the owner only
+          umask 077
+          touch .env
+          if [ ! -w .env ]; then
+            echo "::error::$APP_DIR/.env is not writable by the runner user"
+            exit 1
+          fi
+          updated=""
+          for name in $ENV_KEYS; do
+            value="${!name:-}"
+            [ -n "$value" ] || continue
+            # Single quotes keep Docker Compose from expanding $ in values,
+            # so a value can't itself contain a single quote or a line break.
+            case "$value" in
+              *"'"* | *$'\n'* | *$'\r'*)
+                echo "::error::Secret $name contains a single quote or line break, which .env can't hold"
+                exit 1 ;;
+            esac
+            grep -vE "^[[:space:]]*(export[[:space:]]+)?${name}[[:space:]]*=" .env > .env.tmp || true
+            printf "%s='%s'\n" "$name" "$value" >> .env.tmp
+            # Copy rather than move, so .env keeps its owner and permissions
+            cat .env.tmp > .env
+            rm -f .env.tmp
+            updated="$updated $name"
+          done
+          echo "Set from GitHub secrets:${updated:- none}"
+
+      - name: Build and run site
+        env:
+          SUDO_PASSWORD: ${{ secrets.SUDO_PASSWORD }}
+        run: |
+          set -e
+          cd "$APP_DIR"
           # The container reads its config from .env, which is not in git
-          if [ ! -f .env ]; then
-            echo "::error::$APP_DIR/.env is missing; create it from .env.example on the server"
+          if [ ! -s .env ]; then
+            echo "::error::$APP_DIR/.env is missing or empty; add the GitHub secrets or create it from .env.example"
             exit 1
           fi
           # The stack attaches to this network as "external", so it must exist before compose runs
