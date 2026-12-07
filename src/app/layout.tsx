@@ -50,8 +50,9 @@ export default async function Layout({
         <Navigation signedIn={!!session} />
         <main id="main">{children}</main>
         <Footer />
-        {/* Vercel Web Analytics: page views and visitors, no cookies. Only reports on Vercel deployments. */}
-        <Analytics />
+        {/* Vercel Web Analytics: page views and visitors, no cookies. Its script only exists on
+            Vercel, so it is left out of self-hosted (Docker) deployments to avoid a 404. */}
+        {process.env.VERCEL && <Analytics />}
       </body>
     </html>
   );
