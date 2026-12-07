@@ -2,6 +2,7 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { headers } from "next/headers";
+import { cache } from "react";
 import { database } from "./db";
 import { ipHeader, origin, secret } from "./config";
 import { beginEnrollment } from "./enrollment";
@@ -83,6 +84,7 @@ export function auth() {
     throw error;
   }));
 }
-export async function readSession() {
+// cache() shares one lookup per request, so the layout and the page don't each query the session.
+export const readSession = cache(async () => {
   return (await auth()).api.getSession({ headers: await headers() });
-}
+});

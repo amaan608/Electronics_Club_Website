@@ -1372,3 +1372,11 @@ a.item-title:hover { color:var(--copper); }
 .danger-zone li { margin:4px 0; }
 .button.danger { border-color:#b4472b; background:#3a150c; color:#ffd2c4; }
 .button.danger:hover { background:#b4472b; color:white; }
+
+/* Route loading state (app/loading.tsx) */
+.route-loading { display:flex; align-items:flex-start; gap:10px; min-height:60vh; padding-block:clamp(48px, 10vw, 120px); color:#8f8f8f; font:.82rem var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.route-loading-dot { width:7px; height:7px; margin-top:.45em; background:var(--copper); box-shadow:0 0 8px var(--copper); animation:blink 1s steps(2) infinite; }
+.route-loading-cursor { color:var(--copper); animation:blink 1s steps(2) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .route-loading-dot, .route-loading-cursor { animation:none; }
+}
