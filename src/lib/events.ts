@@ -17,7 +17,7 @@ export type Participant = {
 export type Team = { teamCode: string; teamName: string; participants: Participant[] };
 
 const listed = "slug name summary description startsAt venue capacity minTeam maxTeam whatsappLink image featured registeredCount registrationStatus";
-const teamFields = "status registeredAt teamCode teamName participantId name email phone college department year members details";
+const teamFields = "status registeredAt teamCode teamName participantId name email phone college department year members details whatsappLink";
 
 export function teamRange(event: { minTeam?: number | null; maxTeam?: number | null }) {
   const min = event.minTeam ?? 1;
@@ -64,6 +64,10 @@ export function teamOf(r: StoredRegistration): Team {
   return { teamCode: r.teamCode ?? "", teamName: r.teamName ?? legacy.teamName ?? "", participants: [leader, ...members] };
 }
 
+// The WhatsApp group a team should see: the one saved when it registered, else the event's current one.
+export function groupLink(registration: { whatsappLink?: string | null } | null | undefined, event: { whatsappLink?: string | null }) {
+  return registration?.whatsappLink || event.whatsappLink || null;
+}
 export async function registrationOf(eventId: Types.ObjectId, userId: string) {
   return EventRegistration.findOne({ event: eventId, user: userId }).select(teamFields).lean();
 }
@@ -199,8 +203,9 @@ async function saveRegistration(
     const team = teamOf(record);
 
     if (current?.status === "registered") {
+      // Edits keep the WhatsApp group the team registered with.
       await EventRegistration.updateOne({ _id: current._id }, { $set: record, $unset: unset }, { session, runValidators: true });
-      return { status: "updated", event: info, team };
+      return { status: "updated", event: { ...info, whatsappLink: groupLink(current, event) }, team };
     }
     // The conditional increment holds the seat; concurrent claims conflict on this document.
     const seat = await ClubEvent.updateOne(
@@ -211,7 +216,11 @@ async function saveRegistration(
     if (!seat.modifiedCount) throw new InputError("This event is full.", 409);
     await EventRegistration.updateOne(
       { event: event._id, user: member.id },
-      { $set: { ...record, status: "registered", registeredAt: new Date() }, $unset: { ...unset, cancelledAt: 1 } },
+      {
+        // A new (or renewed) registration joins the event's current WhatsApp group.
+        $set: { ...record, status: "registered", registeredAt: new Date(), ...(event.whatsappLink ? { whatsappLink: event.whatsappLink } : {}) },
+        $unset: { ...unset, cancelledAt: 1, ...(event.whatsappLink ? {} : { whatsappLink: 1 }) },
+      },
       { upsert: true, session, runValidators: true },
     );
     return { status: "registered", event: info, team };

@@ -692,6 +692,37 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     assert.ok(guard?.unique,"A unique index backs the rule for simultaneous submissions");
     await assert.rejects(db.collection("event_registrations").insertOne({event:seeded._id,user:new ObjectId(),status:"registered",participantEmails:["ria@example.test"]}),/duplicate key/);
   });
+  await t.test("each team keeps the WhatsApp group it registered with",async()=>{
+    const {admin,memberCookie,adminCookie}=shared;
+    const g1="https://chat.whatsapp.com/GroupOne111",g2="https://chat.whatsapp.com/GroupTwo222",g3="https://chat.whatsapp.com/GroupThree333";
+    const slug="group-switch";
+    const fields={slug,name:"Group switch meetup",summary:"Testing groups.",minTeam:"1",maxTeam:"1",registrationStatus:"open",published:true};
+    assert.equal((await admin("events",{...fields,whatsappLink:g1})).status,201);
+    const event=await db.collection("events").findOne({slug});
+    const regs=db.collection("event_registrations");
+    const join=(as)=>request("/api/events/"+slug+"/registration",{intent:"register"},{cookie:as});
+    const page=async(as)=>(await fetch(url+"/events/"+slug+"/register",{headers:{cookie:as}})).text();
+    const first=await join(memberCookie);
+    assert.equal(first.status,200);assert.equal((await first.json()).whatsappLink,g1);
+    assert.equal((await regs.findOne({event:event._id,email:"google@example.test"})).whatsappLink,g1,"The group is saved with the registration");
+    // Switching to group 2: the registered team keeps group 1, a new team gets group 2.
+    assert.equal((await admin("events/"+event._id,{...fields,whatsappLink:g2})).status,200);
+    const html=await page(memberCookie);
+    assert.ok(html.includes(g1)&&!html.includes(g2),"Registered teams keep their group");
+    const eventPage=await(await fetch(url+"/events/"+slug,{headers:{cookie:memberCookie}})).text();
+    assert.ok(eventPage.includes(g1)&&!eventPage.includes(g2),"The event page shows their group too");
+    const second=await join(adminCookie);
+    assert.equal((await second.json()).whatsappLink,g2);
+    assert.ok((await page(adminCookie)).includes(g2));
+    assert.equal((await(await join(memberCookie)).json()).whatsappLink,g1,"Editing keeps the original group");
+    // Registrations saved before this feature have no group: they show the current link, and switching
+    // the link writes the outgoing one onto them.
+    await regs.updateMany({event:event._id},{$unset:{whatsappLink:""}});
+    assert.ok((await page(memberCookie)).includes(g2),"Without a saved group, the event's current link shows");
+    assert.equal((await admin("events/"+event._id,{...fields,whatsappLink:g3})).status,200);
+    assert.equal(await regs.countDocuments({event:event._id,whatsappLink:g2}),2,"Switching keeps unsaved teams on the outgoing group");
+    for (const as of [memberCookie,adminCookie]) assert.equal((await request("/api/events/"+slug+"/registration",{intent:"cancel"},{cookie:as})).status,200);
+  });
   await t.test("team and projects come from the database with Cloudinary images",async()=>{
     const {admin,memberCookie}=shared;
     assert.equal(await db.collection("team_members").countDocuments(),11,"The 2026–27 heads are seeded once");

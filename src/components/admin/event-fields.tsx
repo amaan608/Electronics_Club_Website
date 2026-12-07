@@ -54,7 +54,7 @@ export function EventFields({ event = {} }: { event?: EventValues }) {
           WhatsApp group link
           <input name="whatsappLink" maxLength={300} defaultValue={event.whatsappLink ?? ""} placeholder="https://chat.whatsapp.com/…" />
         </label>
-        <p className="form-hint">Shown to the team after they register and included in their confirmation email. Leave empty if there is no group.</p>
+        <p className="form-hint">Shown to the team after they register. Changing it only affects new registrations: teams already registered keep the group they were given. Leave empty if there is no group.</p>
       </fieldset>
       <fieldset>
         <legend>Poster</legend>

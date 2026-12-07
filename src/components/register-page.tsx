@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentSession } from "@/lib/member-access";
 import { eventSlug } from "@/lib/community-models";
-import { publishedEvent, registrationOf, teamOf, teamRange } from "@/lib/events";
+import { groupLink, publishedEvent, registrationOf, teamOf, teamRange } from "@/lib/events";
 import { eventDate } from "@/lib/format";
 import { isProfileComplete, studyYears } from "@/lib/profile";
 import { RegistrationForm } from "./registration-form";
@@ -38,7 +38,7 @@ export async function RegisterPage({ slug }: { slug: string }) {
       </div>
       <div className="register-layout">
         <div className="register-main-col">
-          {team && <TeamSummary eventName={event.name} team={team} whatsappLink={event.whatsappLink} />}
+          {team && <TeamSummary eventName={event.name} team={team} whatsappLink={groupLink(registration, event)} />}
           <section className="surface register-main" aria-labelledby="register-title">
             <p className="sup"><span className="square" />{registered ? "EDIT REGISTRATION" : statusLabel(event)}</p>
             <h1 id="register-title" className="display register-title"><ScrambleText text={registered ? "Your team" : "Register"} /></h1>

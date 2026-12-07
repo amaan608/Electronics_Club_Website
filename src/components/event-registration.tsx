@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { currentSession } from "@/lib/member-access";
-import { publishedEvent, registrationOf, teamOf, teamRange } from "@/lib/events";
+import { groupLink, publishedEvent, registrationOf, teamOf, teamRange } from "@/lib/events";
 
 type EventRecord = NonNullable<Awaited<ReturnType<typeof publishedEvent>>>;
 export function seatsLeft(event: EventRecord) {
@@ -23,6 +23,7 @@ export async function EventRegistration({ event }: { event: EventRecord }) {
   let body: React.ReactNode;
   const team = registered && registration ? teamOf(registration) : null;
   const { min, max } = teamRange(event);
+  const group = groupLink(registration, event);
   if (team)
     body = <>
       <p>
@@ -31,7 +32,7 @@ export async function EventRegistration({ event }: { event: EventRecord }) {
       </p>
       <div className="card-actions">
         <Link className="button" href={form}>{open ? "View or edit registration" : "View registration"}</Link>
-        {event.whatsappLink && <a className="button whatsapp" href={event.whatsappLink} target="_blank" rel="noopener noreferrer">WhatsApp group</a>}
+        {group && <a className="button whatsapp" href={group} target="_blank" rel="noopener noreferrer">WhatsApp group</a>}
       </div>
     </>;
   else if (!open)

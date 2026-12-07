@@ -86,6 +86,10 @@ const registrationSchema = new Schema({
   // Every participant's email (leader and teammates, lowercase). A unique index on (event, email) means
   // one person can only be in one active team per event, even when two teams submit at the same moment.
   participantEmails:{type:[String], default:undefined},
+  // The event's WhatsApp group when this team registered. Teams keep it when an admin later switches the
+  // event to a new group (for example when the first group is full). Missing on older registrations,
+  // which then show the event's current link.
+  whatsappLink:{type:String, trim:true, maxlength:300, match:whatsappInvite},
   // Registrations made before team IDs existed: { college, year, teamName, teammates: [{ name, email }] }.
   details:{type:Schema.Types.Mixed},
   registeredAt:{type:Date, default:Date.now},
