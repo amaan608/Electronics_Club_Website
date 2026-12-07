@@ -1,4 +1,5 @@
 name: electronics-club
+
 services:
   electronics_club_prod:
     image: electronics_club_prod
@@ -12,7 +13,15 @@ services:
     init: true
     read_only: true
 
-    # The root filesystem is read-only; these are the only scratch paths.
+    env_file:
+      - .env
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=768"
+
     tmpfs:
       - /tmp
       - /app/.next/cache
@@ -33,26 +42,12 @@ services:
         max-size: "10m"
         max-file: "3"
 
-    # If MongoDB runs on the host (not Atlas), MONGODB_URI in .env must use
-    # host.docker.internal instead of localhost.
-    # BETTER_AUTH_URL must be the public https URL the site is served at.
-    env_file:
-      - .env
-
-    extra_hosts:
-      - "host.docker.internal:${DOCKER_HOST_GATEWAY:-host-gateway}"
-
-    environment:
-      - NODE_OPTIONS=--max-old-space-size=768
-
-    # Bound to localhost only; expose publicly through a reverse proxy.
     ports:
       - "127.0.0.1:${APP_PORT:-3004}:3000"
 
     networks:
       - electronics_club_network
 
-    # robots.txt is served without touching the database.
     healthcheck:
       test:
         - CMD-SHELL
