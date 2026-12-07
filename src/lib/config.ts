@@ -13,6 +13,14 @@ export function secret() {
   return value;
 }
 
+// The request header that carries the visitor's IP address. Vercel sets its own; behind a
+// reverse proxy, TRUSTED_IP_HEADER names the header the proxy writes (e.g. x-real-ip).
+// Only name a header the proxy always overwrites, or visitors could fake their address.
+export function ipHeader() {
+  if (process.env.VERCEL) return "x-vercel-forwarded-for";
+  return process.env.TRUSTED_IP_HEADER?.trim().toLowerCase() || undefined;
+}
+
 export function origin() {
   const url = new URL(setting("BETTER_AUTH_URL"));
   if (process.env.VERCEL && url.protocol !== "https:")

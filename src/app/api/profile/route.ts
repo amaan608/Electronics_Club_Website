@@ -1,5 +1,5 @@
 import { currentSession } from "@/lib/member-access";
-import { failure, InputError, profileDetails, requestBody } from "@/lib/guards";
+import { failure, InputError, profileDetails, rateLimit, requestBody } from "@/lib/guards";
 import { User } from "@/lib/models";
 import { nextId } from "@/lib/ids";
 
@@ -9,6 +9,7 @@ export async function POST(req: Request) {
     const session = await currentSession();
     if (!session) throw new InputError("Sign in to complete your profile.", 401);
     const details = profileDetails(await requestBody(req));
+    await rateLimit("profile:" + session.user.id, 20, 900);
     await User.updateOne({ _id: session.user.id }, { $set: details }, { runValidators: true });
     if (!session.user.userCode) {
       const userCode = await nextId("user");

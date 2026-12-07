@@ -3,7 +3,7 @@ import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { headers } from "next/headers";
 import { database } from "./db";
-import { origin, secret } from "./config";
+import { ipHeader, origin, secret } from "./config";
 import { beginEnrollment } from "./enrollment";
 import { profilePlugin } from "./profile-plugin";
 
@@ -69,7 +69,7 @@ async function configureAuth() {
     advanced: {
       useSecureCookies: origin().startsWith("https://"),
       ipAddress: {
-        ipAddressHeaders: process.env.VERCEL ? ["x-vercel-forwarded-for"] : [],
+        ipAddressHeaders: ipHeader() ? [ipHeader()!] : [],
       },
     },
     onAPIError: { errorURL: origin() + "/login?oauth=error" },
