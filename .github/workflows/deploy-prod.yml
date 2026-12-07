@@ -16,7 +16,7 @@ jobs:
     name: Building Electronics Club Website prod
     runs-on: self-hosted
     env:
-      SUDO_PASSWORD: ${{ secrets.SSH_PASSWORD }}
+      SUDO_PASSWORD: ${{ secrets.SUDO_PASSWORD }}
       APP_DIR: /home/techboard/Electronics_Club_Website
       COMPOSE_PROJECT: electronics-club
       CONTAINER_NAME: electronics_club_prod
