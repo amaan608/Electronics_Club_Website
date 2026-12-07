@@ -1,0 +1,53 @@
+name: Deploy to Prod
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "main"
+
+# Never let two deploys touch the server checkout at the same time
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  build-electronics-club-prod:
+    name: Building Electronics Club Website prod
+    runs-on: self-hosted
+    env:
+      SUDO_PASSWORD: ${{ secrets.SSH_PASSWORD }}
+      APP_DIR: /home/techboard/Electronics_Club_Website
+      COMPOSE_PROJECT: electronics-club
+      CONTAINER_NAME: electronics_club_prod
+      NETWORK_NAME: electronics_club_network
+    steps:
+      - name: Build and run site
+        run: |
+          set -e
+          cd "$APP_DIR"
+          # Deploy exactly what is on origin/main; discard any edits made by hand on the server
+          git fetch origin
+          git checkout -f main
+          git reset --hard origin/main
+          git status
+          # The container reads its config from .env, which is not in git
+          if [ ! -f .env ]; then
+            echo "::error::$APP_DIR/.env is missing; create it from .env.example on the server"
+            exit 1
+          fi
+          # The stack attaches to this network as "external", so it must exist before compose runs
+          echo "$SUDO_PASSWORD" | sudo -S docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 \
+            || echo "$SUDO_PASSWORD" | sudo -S docker network create "$NETWORK_NAME"
+          # Build first so the old container keeps serving if the build fails
+          echo "$SUDO_PASSWORD" | sudo -S docker compose -f docker-compose.yml build
+          # The fixed container_name can't be reused while a container from another
+          # compose project still holds it, so remove that one
+          PROJECT=$(echo "$SUDO_PASSWORD" | sudo -S docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$CONTAINER_NAME" 2>/dev/null || echo "none")
+          if [ "$PROJECT" != "none" ] && [ "$PROJECT" != "$COMPOSE_PROJECT" ]; then
+            echo "Removing $CONTAINER_NAME left over from project '$PROJECT'"
+            echo "$SUDO_PASSWORD" | sudo -S docker rm -f "$CONTAINER_NAME"
+          fi
+          echo "$SUDO_PASSWORD" | sudo -S docker compose -f docker-compose.yml up -d
+          # Clean up dangling images left behind by the rebuild
+          echo "$SUDO_PASSWORD" | sudo -S docker image prune -f
