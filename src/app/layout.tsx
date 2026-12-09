@@ -11,7 +11,8 @@ import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-600.css";
 import "./globals.css";
 
-const siteName = "Electronics Club, IIT Guwahati";
+// The name Google shows above search results (with the WebSite data on the home page).
+const siteName = "Electronics Club IITG";
 const description =
   "Explore the Electronics Club at IIT Guwahati. Discover embedded systems events, student projects and the team behind the work.";
 // Site icons come from app/icon.png and app/apple-icon.png (square, light background, Google-friendly sizes).

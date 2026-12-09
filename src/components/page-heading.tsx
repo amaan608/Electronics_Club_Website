@@ -4,18 +4,21 @@ export function PageHeading({
   title,
   description,
   section,
+  crumb = true,
 }: {
   title: string;
   description: string;
   section: string;
+  // Hide the "Home / Section" trail above the title.
+  crumb?: boolean;
 }) {
   return (
     <div className="page-heading">
-      <div className="crumb">
+      {crumb && <div className="crumb">
         <Link href="/">Home</Link>
         <span>/</span>
         {section}
-      </div>
+      </div>}
       <h1 className="display"><ScrambleText text={title} /></h1>
       <p>{description}</p>
     </div>

@@ -24,8 +24,8 @@ function siteData() {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: "Electronics Club, IIT Guwahati",
-    alternateName: "Electronics Club IITG",
+    name: "Electronics Club IITG",
+    alternateName: ["Electronics Club, IIT Guwahati", "Electronics Club IIT Guwahati"],
     url,
   };
 }
@@ -35,7 +35,7 @@ export default async function Home() {
   const canRegister = featured?.registrationStatus === "open";
   return (
     <div className="wrap">
-      {/* Tells Google the site's name, so results show "Electronics Club" instead of "Vercel". */}
+      {/* Tells Google the site's name, so results show "Electronics Club IITG" instead of the domain. */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(siteData()).replace(/</g, "\\u003c") }}

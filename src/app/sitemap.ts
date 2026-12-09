@@ -17,6 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/events`, changeFrequency: "weekly", priority: 0.9 },
     { url: `${base}/projects`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/team`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${base}/announcements`, changeFrequency: "weekly", priority: 0.7 },
   ];
   if (!process.env.MONGODB_URI) return pages;
   try {

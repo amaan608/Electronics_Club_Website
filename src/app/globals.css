@@ -944,6 +944,24 @@ footer {
 .notice-list time {font: .8rem var(--mono);color:var(--copper);}
 .notice-board p,.query-item p { white-space:pre-line; overflow-wrap:anywhere; margin:8px 0; }
 .notice-list h3,.query-item h3 {overflow-wrap:anywhere;}
+/* Home notice board: title links and "Read more" open the full announcement on /announcements. */
+.notice-all { margin-left:auto; font-size:.85rem; white-space:nowrap; }
+.notice-list { max-height:none; overflow:visible; }
+.notice-list h3 a:hover { color:var(--copper); }
+.notice-list article p { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-clamp:3; overflow:hidden; }
+.notice-more, .notice-older { display:inline-flex; gap:6px; font:.78rem var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--copper); }
+.notice-more:hover, .notice-older:hover { color:white; }
+.notice-older { margin-top:22px; padding-top:16px; border-top:1px solid var(--line); width:100%; }
+/* /announcements: every announcement in full. */
+.announcement-list { display:grid; gap:16px; }
+.announcement { border:1px solid var(--line); border-left:2px solid var(--copper); background:#121212; padding:clamp(20px,2.4vw,32px); scroll-margin-top:24px; }
+.announcement time { font:.8rem var(--mono); color:var(--copper); }
+.announcement h2 { font-size:clamp(1.25rem,1.8vw,1.6rem); margin:8px 0 12px; overflow-wrap:anywhere; }
+.announcement p { max-width:95ch; color:#bcbcbc; white-space:pre-line; overflow-wrap:anywhere; margin:0; line-height:1.65; }
+/* The announcement opened from the home page is briefly highlighted. */
+.announcement:target { animation:notice-flash 2.4s ease-out; }
+@keyframes notice-flash { from { background:#2a1a10; border-color:var(--copper); } to { background:#121212; } }
+@media (prefers-reduced-motion: reduce) { .announcement:target { animation:none; border-color:var(--copper); } }
 .club-desk { padding-block:30px; }
 .club-desk .featured { padding:0 0 24px; }
 .query-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px; align-items:start; }
