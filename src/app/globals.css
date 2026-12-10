@@ -1244,6 +1244,11 @@ a.item-title:hover { color:var(--copper); }
 /* Landing page */
 .hero-hint { margin:22px 0 0; font:.78rem/1.5 var(--mono); color:#8a8a8a; }
 .hero-hint span { color:var(--copper); margin-right:6px; }
+/* "Embedded 101 · Powered by EWskills" credit under the hero buttons (components/sponsor.tsx). */
+.sponsor { display:inline-flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin-top:28px; padding:14px 18px; border:1px solid var(--line); background:#111; transition:border-color .2s; }
+.sponsor:hover { border-color:#22bbd4; }
+.sponsor-label { font:.74rem var(--mono); letter-spacing:.12em; text-transform:uppercase; color:#9a9a9a; }
+.sponsor-logo { height:30px; width:auto; }
 .reveal-ready [data-reveal] { opacity:0; transform:translateY(22px); transition:opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
 .reveal-ready [data-reveal].is-in { opacity:1; transform:none; }
 

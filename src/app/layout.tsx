@@ -43,7 +43,9 @@ export default async function Layout({
     .some((c) => c.name.endsWith("better-auth.session_token"));
   const session = hasCookie ? await readSession() : null;
   return (
-    <html lang="en">
+    // data-scroll-behavior: smooth scrolling (globals.css) stays within a page, but Next.js
+    // turns it off while switching pages so a new page opens at the top or its #anchor at once.
+    <html lang="en" data-scroll-behavior="smooth">
       <body id="top">
         <a className="skip" href="#main">
           Skip to content

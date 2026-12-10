@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HeroChip } from "@/components/hero-chip";
+import { Sponsor } from "@/components/sponsor";
 import { EventCard } from "@/components/event-card";
 import { Announcements } from "@/components/announcements";
 import { Domains, Loop, Stats, TeamStrip, Ticker } from "@/components/landing";
@@ -74,6 +75,7 @@ export default async function Home() {
           <p className="hero-hint" aria-hidden="true">
             <span>↗</span> The chip is live. Point at a pin, tap it, or click the chip to flash firmware.
           </p>
+          <Sponsor />
         </div>
         <HeroChip />
       </section>
