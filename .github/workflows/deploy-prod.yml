@@ -106,8 +106,9 @@ jobs:
           # The stack attaches to this network as "external", so it must exist before compose runs
           echo "$SUDO_PASSWORD" | sudo -S docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 \
             || echo "$SUDO_PASSWORD" | sudo -S docker network create "$NETWORK_NAME"
+          NODE_IMAGE=$(bash .github/scripts/pick-base-image.sh node:26-alpine)
           # Build first so the old container keeps serving if the build fails
-          echo "$SUDO_PASSWORD" | sudo -S docker compose -f docker-compose.yml build
+          echo "$SUDO_PASSWORD" | sudo -S docker compose -f docker-compose.yml build --build-arg NODE_IMAGE="$NODE_IMAGE"
           # The fixed container_name can't be reused while a container from another
           # compose project still holds it, so remove that one
           PROJECT=$(echo "$SUDO_PASSWORD" | sudo -S docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$CONTAINER_NAME" 2>/dev/null || echo "none")

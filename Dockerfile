@@ -2,13 +2,16 @@
 # Build:  docker build -t electronics-club .
 # Run:    docker run --env-file .env -p 3000:3000 electronics-club
 
-FROM node:26-alpine AS deps
+# The deploy passes a mirror here when Docker Hub is unreachable (.github/scripts/pick-base-image.sh)
+ARG NODE_IMAGE=node:26-alpine
+
+FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
 RUN apk add --no-cache libc6-compat
 COPY package.json package-lock.json ./
 RUN npm ci
 
-FROM node:26-alpine AS builder
+FROM ${NODE_IMAGE} AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -17,7 +20,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN npm run build
 
-FROM node:26-alpine AS runner
+FROM ${NODE_IMAGE} AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
