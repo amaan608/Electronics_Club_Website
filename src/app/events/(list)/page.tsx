@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PageHeading } from "@/components/page-heading";
 import { EventCard } from "@/components/event-card";
 import { publishedEvents } from "@/lib/events";
@@ -19,7 +20,7 @@ export default async function Events() {
           {events.map((e, i) => <EventCard key={e.slug} event={e} priority={i === 0} />)}
         </div>
       ) : (
-        <p className="events-status">New events will be announced soon. Check the announcements on the home page.</p>
+        <p className="events-status">New events will be announced soon. Check the <Link className="text-link" href="/announcements">announcements</Link>.</p>
       )}
     </div>
   );

@@ -508,8 +508,23 @@ test("member authentication", { timeout: 1_800_000 }, async (t) => {
     assert.equal(draft.status,201);
     const notice=await db.collection("announcements").findOne({title});
     assert.ok(notice);assert.equal(notice.published,false);assert.ok(!(await(await fetch(url)).text()).includes(title));
+    assert.ok(!(await(await fetch(url+"/announcements")).text()).includes(title),"Drafts stay off the announcements page");
     const publish=await admin("announcements/"+notice._id,{title,message,published:true});
     assert.equal(publish.status,200);assert.ok((await(await fetch(url)).text()).includes(title));
+    // The home page shows a short preview with "Read more"; /announcements shows the whole message.
+    const longTitle="Lab hours for the semester", ending="Bring your own soldering kit if you have one.";
+    const longMessage="The electronics lab is open every weekday evening for members working on club projects. ".repeat(3)+ending;
+    const posted=await admin("announcements",{title:longTitle,message:longMessage,published:true});
+    assert.equal(posted.status,201);
+    const longId=String((await db.collection("announcements").findOne({title:longTitle}))._id);
+    const home=await(await fetch(url)).text();
+    assert.ok(home.includes(longTitle)&&!home.includes(ending),"The home page shows only the start of a long announcement");
+    assert.ok(home.includes(`href="/announcements#a-${longId}"`)&&home.includes("Read more"),"…with a link to the full text");
+    const board=await fetch(url+"/announcements");
+    assert.equal(board.status,200);
+    const boardHtml=await board.text();
+    assert.ok(boardHtml.includes(`id="a-${longId}"`)&&boardHtml.includes(ending)&&boardHtml.includes(message),"The page shows every announcement in full");
+    await db.collection("announcements").deleteOne({title:longTitle});
 
     const self=await db.collection("user").findOne({email});
     const member=await db.collection("user").findOne({email:"google@example.test"});
