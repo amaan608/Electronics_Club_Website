@@ -25,6 +25,10 @@ async function connect() {
   await mongoose.connect(setting("MONGODB_URI"), {
     maxPoolSize: 8,
     serverSelectionTimeoutMS: 8000,
+    // A connection the network has silently dropped would otherwise hang every page that reuses it.
+    // Replace connections left idle, and give up on any request that gets no answer.
+    maxIdleTimeMS: 30000,
+    socketTimeoutMS: 15000,
     autoIndex: false,
     autoCreate: false,
     // The campus network drops the larger post-quantum TLS handshake Node sends by default,
