@@ -22,6 +22,11 @@ services:
     environment:
       NODE_OPTIONS: "--max-old-space-size=768"
 
+    # The campus network silently drops full-size packets on some routes (MongoDB Atlas is one),
+    # so larger database writes hang. This makes Linux start with smaller packets and find what fits.
+    sysctls:
+      net.ipv4.tcp_mtu_probing: "2"
+
     tmpfs:
       - /tmp
       - /app/.next/cache
