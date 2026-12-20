@@ -27,6 +27,9 @@ async function connect() {
     serverSelectionTimeoutMS: 8000,
     autoIndex: false,
     autoCreate: false,
+    // The campus network drops the larger post-quantum TLS handshake Node sends by default,
+    // so connections to Atlas hang. Offer only the classic key exchanges.
+    ecdhCurve: "X25519:prime256v1:secp384r1",
   });
   // Await uniqueness before the first OAuth callback or concurrent OTP request.
   await Promise.all(

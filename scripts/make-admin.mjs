@@ -16,7 +16,11 @@ if (!process.env.MONGODB_URI) {
 }
 
 try {
-  await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+  await mongoose.connect(process.env.MONGODB_URI, {
+    serverSelectionTimeoutMS: 10000,
+    // Same as src/lib/db.ts: the campus network drops Node's default post-quantum TLS handshake.
+    ecdhCurve: "X25519:prime256v1:secp384r1",
+  });
   const users = mongoose.connection.db.collection("user");
   const user = await users.findOne({ email }, { projection: { name: 1, role: 1, phone: 1, emailVerified: 1 } });
   if (!user) {
