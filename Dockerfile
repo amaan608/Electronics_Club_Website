@@ -7,8 +7,10 @@ ARG NODE_IMAGE=node:26-alpine
 
 FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
-RUN apk add --no-cache libc6-compat
 COPY package.json package-lock.json ./
+# Keeps npm's downloads working on the campus network (see the script)
+COPY scripts/classic-tls.cjs /opt/classic-tls.cjs
+ENV NODE_OPTIONS=--require=/opt/classic-tls.cjs
 RUN npm ci
 
 FROM ${NODE_IMAGE} AS builder
@@ -35,7 +37,10 @@ COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
+COPY scripts/classic-tls.cjs /opt/classic-tls.cjs
+
 USER nextjs
 EXPOSE 3000
 
-CMD ["node", "server.js"]
+# Same for the site's own outgoing connections, such as Google sign-in
+CMD ["node", "--require", "/opt/classic-tls.cjs", "server.js"]
